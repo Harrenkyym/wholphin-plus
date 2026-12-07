@@ -263,6 +263,8 @@ data class HomeRowViewOptions(
     val episodeContentScale: PrefContentScale = PrefContentScale.FILL,
     val episodeAspectRatio: AspectRatio = AspectRatio.TALL,
     val episodeImageType: ViewOptionImageType = ViewOptionImageType.PRIMARY,
+    /** Show the row as a hero (one large card that rotates on its own) instead of a list of cards */
+    val hero: Boolean = false,
 ) {
     companion object {
         val genreDefault =

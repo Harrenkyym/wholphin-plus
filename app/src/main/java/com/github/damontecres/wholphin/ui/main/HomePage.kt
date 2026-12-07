@@ -402,7 +402,20 @@ fun HomePageContent(
                                 }
 
                                 is HomeRowLoadingState.Success -> {
-                                    if (row.items.isNotEmpty()) {
+                                    if (row.items.isNotEmpty() && row.viewOptions.hero) {
+                                        HeroRow(
+                                            title = row.title.getString(),
+                                            items = row.items,
+                                            viewOptions = row.viewOptions,
+                                            initialIndex = if (currentPosition.row == rowIndex) currentPosition.column else 0,
+                                            focusRequester = rowFocusRequesters[rowIndex],
+                                            onFocusIndex = { currentOnFocusPosition(RowColumn(rowIndex, it)) },
+                                            onClickIndex = { i, item -> onClickItem(RowColumn(rowIndex, i), item) },
+                                            onLongClickIndex = { i, item -> onLongClickItem(RowColumn(rowIndex, i), item) },
+                                            onPlayIndex = { i, item -> currentOnClickPlay(RowColumn(rowIndex, i), item) },
+                                            modifier = rowModifier.fillMaxWidth(),
+                                        )
+                                    } else if (row.items.isNotEmpty()) {
                                         val viewOptions = row.viewOptions
                                         ItemRow(
                                             title = row.title.getString(),
