@@ -265,6 +265,8 @@ data class HomeRowViewOptions(
     val episodeImageType: ViewOptionImageType = ViewOptionImageType.PRIMARY,
     /** Show the row as a hero (one large card that rotates on its own) instead of a list of cards */
     val hero: Boolean = false,
+    /** Optional texts for each item of a hero row (label, hook phrase, awards line...) */
+    val heroSlides: List<HeroSlide> = emptyList(),
 ) {
     companion object {
         val genreDefault =
@@ -339,3 +341,20 @@ data class HomeGetItemsFilter(
 interface HasHomeRowTitle {
     val title: String?
 }
+
+/**
+ * Extra texts a server can send for one item of a hero row, shown over its backdrop like a
+ * streaming platform: a label («Especial Navidad»), extra labels, where it comes from, an awards
+ * line, a hook phrase and the FilmAffinity rating. All optional.
+ */
+@Serializable
+data class HeroSlide(
+    val id: String,
+    val label: String? = null,
+    val extraLabels: List<String> = emptyList(),
+    val source: String? = null,
+    val reason: String? = null,
+    val highlight: String? = null,
+    val phrase: String? = null,
+    val faRating: Double? = null,
+)

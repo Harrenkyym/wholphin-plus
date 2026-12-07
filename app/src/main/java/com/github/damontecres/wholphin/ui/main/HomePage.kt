@@ -348,7 +348,12 @@ fun HomePageContent(
                         }
                     }.fillMaxSize(),
         ) {
-            headerComposable.invoke(focusedItem)
+            // A hero row shows its own info over the backdrop: no page header while it has focus
+            val heroFocused =
+                (homeRows.getOrNull(position.row) as? HomeRowLoadingState.Success)?.viewOptions?.hero == true
+            if (!heroFocused) {
+                headerComposable.invoke(focusedItem)
+            }
 
             val density = LocalDensity.current
             val spaceAbovePx =
