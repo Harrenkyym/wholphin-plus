@@ -1053,4 +1053,10 @@
         <item quantity="one">%1$d Filter</item>
         <item quantity="other">%1$d Filters</item>
     </plurals>
+    <string name="person_role_acting">Acting</string>
+    <string name="person_role_directing">Directing</string>
+    <string name="person_role_writing">Writing</string>
+    <string name="person_role_producing">Producing</string>
+    <string name="person_role_music">Music</string>
+    <string name="person_role_other">Other work</string>
 </resources>

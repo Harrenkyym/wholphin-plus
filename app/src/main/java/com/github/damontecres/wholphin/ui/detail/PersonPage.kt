@@ -1,5 +1,10 @@
 package com.github.damontecres.wholphin.ui.detail
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -131,20 +136,7 @@ class PersonViewModel
                 try {
                     val person = updatePerson()
                     val dto = person.data
-                    if ((dto.movieCount ?: 0) > 0) {
-                        fetchRow(person.id, BaseItemKind.MOVIE) { state, row ->
-                            state.copy(movies = row)
-                        }
-                    } else {
-                        _state.update { it.copy(movies = RowLoadingState.Success(emptyList())) }
-                    }
-                    if ((dto.seriesCount ?: 0) > 0) {
-                        fetchRow(person.id, BaseItemKind.SERIES) { state, row ->
-                            state.copy(series = row)
-                        }
-                    } else {
-                        _state.update { it.copy(series = RowLoadingState.Success(emptyList())) }
-                    }
+                    viewModelScope.launchIO { fetchRoles(person.id) }
                     if ((dto.episodeCount ?: 0) > 0) {
                         fetchRow(person.id, BaseItemKind.EPISODE) { state, row ->
                             state.copy(episodes = row)
@@ -167,6 +159,52 @@ class PersonViewModel
                 }
             }
         }
+
+        /**
+         * The person's movies and shows split by what they did in each one (acting, directing,
+         * writing, producing, music, other). A title appears under every role the person had in it.
+         * Roles with more titles come first; "other" is always last.
+         */
+        private suspend fun fetchRoles(personId: UUID) {
+            try {
+                val (byRole, all) =
+                    coroutineScope {
+                        val roles = PERSON_ROLES.map { (_, types) -> async { fetchTitles(personId, types) } }
+                        val everything = async { fetchTitles(personId, null) }
+                        roles.awaitAll() to everything.await()
+                    }
+                val seen = byRole.flatten().map { it.id }.toSet()
+                val rows =
+                    PERSON_ROLES
+                        .mapIndexed { i, (title, _) -> PersonRoleRow(title, byRole[i]) }
+                        .filter { it.items.isNotEmpty() }
+                        .sortedByDescending { it.items.size } +
+                        listOf(PersonRoleRow(R.string.person_role_other, all.filter { it.id !in seen }))
+                            .filter { it.items.isNotEmpty() }
+                _state.update { it.copy(roleRows = rows) }
+            } catch (ex: Exception) {
+                Timber.e(ex, "Error fetching roles for $personId")
+            }
+        }
+
+        private suspend fun fetchTitles(
+            personId: UUID,
+            personTypes: List<String>?,
+        ): List<BaseItem> =
+            api.libraryApi
+                .getItems(
+                    GetItemsRequest(
+                        personIds = listOf(personId),
+                        personTypes = personTypes,
+                        includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                        fields = ItemRowFields,
+                        recursive = true,
+                        limit = 500,
+                        sortBy = listOf(ItemSortBy.PREMIERE_DATE, ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME),
+                        sortOrder = listOf(SortOrder.DESCENDING, SortOrder.DESCENDING, SortOrder.ASCENDING),
+                    ),
+                ).content.items
+                .map { BaseItem(it) }
 
         private fun fetchRow(
             itemId: UUID,
@@ -216,10 +254,25 @@ class PersonViewModel
         }
     }
 
+/** Jellyfin person types for each role shown on a person's page, in their default order */
+private val PERSON_ROLES =
+    listOf(
+        R.string.person_role_acting to listOf("Actor", "GuestStar"),
+        R.string.person_role_directing to listOf("Director"),
+        R.string.person_role_writing to listOf("Writer"),
+        R.string.person_role_producing to listOf("Producer"),
+        R.string.person_role_music to listOf("Composer", "Conductor", "Lyricist", "Arranger"),
+    )
+
+/** One row of a person's page: the titles where they had a given role */
+data class PersonRoleRow(
+    @param:StringRes val title: Int,
+    val items: List<BaseItem>,
+)
+
 data class PersonState(
     val person: DataLoadingState<BaseItem> = DataLoadingState.Pending,
-    val movies: RowLoadingState = RowLoadingState.Pending,
-    val series: RowLoadingState = RowLoadingState.Pending,
+    val roleRows: List<PersonRoleRow> = emptyList(),
     val episodes: RowLoadingState = RowLoadingState.Pending,
     val discovered: List<DiscoverItem> = emptyList(),
     val discoverPerson: DiscoverItem? = null,
@@ -275,8 +328,7 @@ fun PersonPage(
                 deathdate = person.data.endDate?.toLocalDate(),
                 birthPlace = person.data.productionLocations?.firstOrNull(),
                 favorite = person.favorite,
-                movies = state.movies,
-                series = state.series,
+                roleRows = state.roleRows,
                 episodes = state.episodes,
                 onClickItem = { index, item ->
                     viewModel.navigationManager.navigateTo(item.destination())
@@ -317,10 +369,6 @@ fun PersonPage(
 }
 
 private const val HEADER_ROW = 0
-private const val MOVIE_ROW = 1
-private const val SERIES_ROW = 2
-private const val EPISODE_ROW = 3
-private const val DISCOVER_ROW = EPISODE_ROW + 1
 
 @Composable
 fun PersonPageContent(
@@ -332,8 +380,7 @@ fun PersonPageContent(
     deathdate: LocalDate?,
     birthPlace: String?,
     favorite: Boolean,
-    movies: RowLoadingState,
-    series: RowLoadingState,
+    roleRows: List<PersonRoleRow>,
     episodes: RowLoadingState,
     discovered: List<DiscoverItem>,
     onClickItem: (Int, BaseItem) -> Unit,
@@ -346,6 +393,9 @@ fun PersonPageContent(
 ) {
     val focusRequester = remember { FocusRequester() }
     val headerFocusRequester = remember { FocusRequester() }
+    // Rows: header, one per role, episodes, discover
+    val episodeRow = 1 + roleRows.size
+    val discoverRow = episodeRow + 1
     var position by rememberPosition()
     LaunchedEffect(Unit) {
         if (position.row > HEADER_ROW) {
@@ -382,24 +432,12 @@ fun PersonPageContent(
                         },
             )
         }
-        item {
+        itemsIndexed(roleRows) { i, role ->
+            val rowState = RowLoadingState.Success(role.items)
             LoadingRow(
-                title = rowTitle(stringResource(R.string.movies_title), movies),
-                state = movies,
-                rowIndex = MOVIE_ROW,
-                position = position,
-                focusRequester = focusRequester,
-                onClickItem = onClickItem,
-                onClickPosition = { position = it },
-                showIfEmpty = false,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            LoadingRow(
-                title = rowTitle(stringResource(R.string.tv_shows_title), series),
-                state = series,
-                rowIndex = SERIES_ROW,
+                title = rowTitle(stringResource(role.title), rowState),
+                state = rowState,
+                rowIndex = 1 + i,
                 position = position,
                 focusRequester = focusRequester,
                 onClickItem = onClickItem,
@@ -412,7 +450,7 @@ fun PersonPageContent(
             LoadingRow(
                 title = rowTitle(stringResource(R.string.episodes), episodes),
                 state = episodes,
-                rowIndex = EPISODE_ROW,
+                rowIndex = episodeRow,
                 position = position,
                 focusRequester = focusRequester,
                 onClickItem = onClickItem,
@@ -424,7 +462,7 @@ fun PersonPageContent(
                     SeasonCard(
                         item = item,
                         onClick = {
-                            position = RowColumn(EPISODE_ROW, index)
+                            position = RowColumn(episodeRow, index)
                             onClick.invoke()
                         },
                         onLongClick = onLongClick,
@@ -433,7 +471,7 @@ fun PersonPageContent(
                         modifier =
                             mod
                                 .ifElse(
-                                    position.row == EPISODE_ROW && position.column == index,
+                                    position.row == episodeRow && position.column == index,
                                     Modifier.focusRequester(focusRequester),
                                 ),
                     )
@@ -450,7 +488,7 @@ fun PersonPageContent(
                             DiscoverRequestType.UNKNOWN,
                         ),
                     onClickItem = { index: Int, item: DiscoverItem ->
-                        position = RowColumn(DISCOVER_ROW, index)
+                        position = RowColumn(discoverRow, index)
                         onClickDiscover.invoke(index, item)
                     },
                     onLongClickItem = { _, _ -> },
@@ -458,7 +496,7 @@ fun PersonPageContent(
                     focusRequester = focusRequester,
                     enableViewMore = enableViewMoreDiscover,
                     onClickViewMore = {
-                        position = RowColumn(DISCOVER_ROW, discovered.size)
+                        position = RowColumn(discoverRow, discovered.size)
                         onClickViewMoreDiscover.invoke()
                     },
                 )
