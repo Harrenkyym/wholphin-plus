@@ -267,6 +267,8 @@ data class HomeRowViewOptions(
     val hero: Boolean = false,
     /** Optional texts for each item of a hero row (label, hook phrase, awards line...) */
     val heroSlides: List<HeroSlide> = emptyList(),
+    /** Optional "see all" target for the row's last card: a collection, person or genre by name */
+    val seeAll: HomeRowSeeAll? = null,
 ) {
     companion object {
         val genreDefault =
@@ -357,4 +359,14 @@ data class HeroSlide(
     val highlight: String? = null,
     val phrase: String? = null,
     val faRating: Double? = null,
+)
+
+/**
+ * Where the "see all" card at the end of a row leads, found by exact name on the server:
+ * [type] is "coleccion"/"collection", "persona"/"person" or "genero"/"genre".
+ */
+@Serializable
+data class HomeRowSeeAll(
+    val type: String,
+    val name: String,
 )

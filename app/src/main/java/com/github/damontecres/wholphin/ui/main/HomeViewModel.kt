@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.main
 
+import com.github.damontecres.wholphin.data.model.HomeRowSeeAll
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -113,6 +114,15 @@ class HomeViewModel
                             loadHomeRows(userDto, settings)
                         }
                 }
+        }
+
+        /** Opens what a row's "see all" card leads to; shows nothing if the server has no such item. */
+        fun openSeeAll(seeAll: HomeRowSeeAll) {
+            viewModelScope.launch(ExceptionHandler()) {
+                homeDataService.resolveSeeAll(seeAll)?.let {
+                    navigationManager.navigateTo(it.destination())
+                } ?: showToast(context, seeAll.name)
+            }
         }
 
         fun init() {

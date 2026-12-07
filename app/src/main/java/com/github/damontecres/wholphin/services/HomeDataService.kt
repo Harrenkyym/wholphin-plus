@@ -1,5 +1,8 @@
 package com.github.damontecres.wholphin.services
 
+import org.jellyfin.sdk.api.client.extensions.genresApi
+import org.jellyfin.sdk.api.client.extensions.personsApi
+import com.github.damontecres.wholphin.data.model.HomeRowSeeAll
 import androidx.core.net.toUri
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.ServerRepository
@@ -79,6 +82,36 @@ class HomeDataService
         private val imageUrlService: ImageUrlService,
         private val suggestionService: SuggestionService,
     ) {
+        /**
+         * Find the item a row's "see all" card leads to (a collection, person or genre with that
+         * exact name), or null if the server has none.
+         */
+        suspend fun resolveSeeAll(seeAll: HomeRowSeeAll): BaseItem? {
+            val name = seeAll.name.trim()
+            val found =
+                when (seeAll.type.lowercase()) {
+                    "coleccion", "collection" ->
+                        api.libraryApi
+                            .getItems(
+                                GetItemsRequest(
+                                    searchTerm = name,
+                                    includeItemTypes = listOf(BaseItemKind.BOX_SET),
+                                    recursive = true,
+                                    limit = 20,
+                                ),
+                            ).content.items
+
+                    "persona", "person" ->
+                        api.personsApi.getPersons(searchTerm = name, limit = 20).content.items
+
+                    "genero", "genre" ->
+                        api.genresApi.getGenres(searchTerm = name, limit = 20).content.items
+
+                    else -> emptyList()
+                }
+            return found.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let { BaseItem(it) }
+        }
+
         /**
          * Fetch the data from the server for a given [HomeRowConfig]
          */
@@ -384,7 +417,7 @@ class HomeDataService
                             it,
                             row.viewOptions,
                             rowType = row,
-                            showViewMore = it.size >= limit,
+                            showViewMore = it.size >= limit || row.viewOptions.seeAll != null,
                         )
                     }
                 }

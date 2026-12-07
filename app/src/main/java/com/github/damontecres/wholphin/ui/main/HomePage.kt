@@ -207,9 +207,14 @@ fun HomePage(
             val onClickViewMore =
                 remember {
                     { _: RowColumn, row: HomeRowLoadingState.Success ->
-                        viewModel.navigationManager.navigateTo(
-                            Destination.MoreHomeRow(row.title, row.rowType!!, row.items.size),
-                        )
+                        val seeAll = row.viewOptions.seeAll
+                        if (seeAll != null) {
+                            viewModel.openSeeAll(seeAll)
+                        } else {
+                            viewModel.navigationManager.navigateTo(
+                                Destination.MoreHomeRow(row.title, row.rowType!!, row.items.size),
+                            )
+                        }
                     }
                 }
 
