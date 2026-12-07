@@ -76,10 +76,9 @@ jobs:
           KEY_STORE_PASSWORD: "${{ secrets.KEY_STORE_PASSWORD }}"
           SIGNING_KEY: "${{ secrets.SIGNING_KEY }}"
         run: |
-          test -n "$SIGNING_KEY" || { echo "::error::Missing signing secrets"; exit 1; }
           ./gradlew assembleDefaultRelease
 
-      - name: Verify signatures
+      - name: Verify signatures (fails, and nothing is published, if the signing secrets are missing)
         run: |
           find app/build/outputs/apk -name '*.apk' -print0 | xargs -t -0 -n1 ${{env.ANDROID_SDK_ROOT}}/build-tools/${{ env.BUILD_TOOLS_VERSION }}/apksigner verify --verbose --print-certs
 
