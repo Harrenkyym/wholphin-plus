@@ -1,0 +1,115 @@
+name: Wholphin+ build
+
+# Builds Wholphin+ = upstream main (damontecres/Wholphin) + every `plus/*` branch of this repo.
+# Daily, by hand, and on every push to a `plus/*` branch. Publishes the APKs in the `plus`
+# pre-release, which is what the app's own updater (and Obtainium) read.
+#
+# A `plus/*` branch that no longer merges cleanly on top of upstream is left out of that build
+# (the others still ship) and is listed in the release notes, so the TV never stops updating.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - plus/*
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx12g -XX:MaxMetaspaceSize=1024m'"
+  TAG_NAME: plus
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # Need the tags to build
+
+      - name: Merge upstream main and the plus/* branches
+        run: |
+          git config user.name "wholphin-plus-ci"
+          git config user.email "wholphin-plus-ci@users.noreply.github.com"
+          git remote add upstream https://github.com/damontecres/Wholphin.git
+          git fetch --tags upstream main
+          git fetch origin '+refs/heads/plus/*:refs/remotes/origin/plus/*'
+          git checkout -B integracion upstream/main
+          : > merged.txt
+          : > skipped.txt
+          for b in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/plus/*'); do
+            if git merge --no-edit --no-ff "$b"; then
+              echo "$b" >> merged.txt
+            else
+              git merge --abort
+              echo "$b" >> skipped.txt
+            fi
+          done
+          echo "Merged:"; cat merged.txt
+          echo "Skipped:"; cat skipped.txt
+          # The workflow itself comes from plus/marca: without it nothing is Wholphin+.
+          grep -qx 'origin/plus/marca' merged.txt
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Version name
+        run: |
+          echo "LATEST_TAG=$(git describe --tags --match 'v*' --abbrev=0)" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$(git describe --tags --match 'v*' --long)" >> "$GITHUB_ENV"
+
+      - name: Build release app
+        env:
+          KEY_ALIAS: "${{ secrets.KEY_ALIAS }}"
+          KEY_PASSWORD: "${{ secrets.KEY_PASSWORD }}"
+          KEY_STORE_PASSWORD: "${{ secrets.KEY_STORE_PASSWORD }}"
+          SIGNING_KEY: "${{ secrets.SIGNING_KEY }}"
+        run: |
+          test -n "$SIGNING_KEY" || { echo "::error::Missing signing secrets"; exit 1; }
+          ./gradlew assembleDefaultRelease
+
+      - name: Verify signatures
+        run: |
+          find app/build/outputs/apk -name '*.apk' -print0 | xargs -t -0 -n1 ${{env.ANDROID_SDK_ROOT}}/build-tools/${{ env.BUILD_TOOLS_VERSION }}/apksigner verify --verbose --print-certs
+
+      - name: Copy APK to shorter names
+        run: |
+          find app/build/outputs/apk -name '*.apk' -print0 |
+            while IFS= read -r -d '' line; do
+              short_name="$(echo $line | sed -E 's/-default-release-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-g[a-fA-F0-9]+-[0-9]+//')"
+              echo "$line => $short_name"
+              cp "$line" "$short_name"
+            done
+          find app/build/outputs/apk -name '*.apk' -print0 | xargs -0 sha256sum
+
+      - name: Publish the plus pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s globstar
+          {
+            echo "### Wholphin+ \`${VERSION_NAME}\`"
+            echo
+            echo "Wholphin (upstream \`main\`, based on ${LATEST_TAG}) plus these branches:"
+            sed 's/^origin\//- `/; s/$/`/' merged.txt
+            if [ -s skipped.txt ]; then
+              echo
+              echo "**Left out of this build (they no longer merge on upstream):**"
+              sed 's/^origin\//- `/; s/$/`/' skipped.txt
+            fi
+          } > ci_release_note.txt
+          gh release delete "$TAG_NAME" --cleanup-tag -y || true
+          gh release create "$TAG_NAME" \
+            --prerelease --latest=false --title "$VERSION_NAME" -F ci_release_note.txt \
+            app/build/outputs/apk/**/*.apk
