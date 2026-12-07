@@ -1,7 +1,7 @@
 package com.github.damontecres.wholphin.services
 
-import org.jellyfin.sdk.api.client.extensions.genresApi
-import org.jellyfin.sdk.api.client.extensions.personsApi
+import org.jellyfin.sdk.api.client.extensions.genreApi
+import org.jellyfin.sdk.api.client.extensions.personApi
 import com.github.damontecres.wholphin.data.model.HomeRowSeeAll
 import androidx.core.net.toUri
 import com.github.damontecres.wholphin.R
@@ -102,10 +102,10 @@ class HomeDataService
                             ).content.items
 
                     "persona", "person" ->
-                        api.personsApi.getPersons(searchTerm = name, limit = 20).content.items
+                        api.personApi.getPersons(searchTerm = name, limit = 20).content.items
 
                     "genero", "genre" ->
-                        api.genresApi.getGenres(searchTerm = name, limit = 20).content.items
+                        api.genreApi.getGenres(searchTerm = name, limit = 20).content.items
 
                     else -> emptyList()
                 }
