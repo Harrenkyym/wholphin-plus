@@ -108,7 +108,7 @@ jobs:
               sed 's/^origin\//- `/; s/$/`/' skipped.txt
             fi
           } > ci_release_note.txt
-          gh release delete "$TAG_NAME" --cleanup-tag -y || true
-          gh release create "$TAG_NAME" \
+          gh release delete -R "$GITHUB_REPOSITORY" "$TAG_NAME" --cleanup-tag -y || true
+          gh release create -R "$GITHUB_REPOSITORY" "$TAG_NAME" \
             --prerelease --latest=false --title "$VERSION_NAME" -F ci_release_note.txt \
             app/build/outputs/apk/**/*.apk
