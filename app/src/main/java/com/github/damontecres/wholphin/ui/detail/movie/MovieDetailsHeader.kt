@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail.movie
 
+import com.github.damontecres.wholphin.ui.components.QuickDetailsWithExtraRatings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,10 +64,10 @@ fun MovieDetailsHeader(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth(.60f),
         ) {
-            QuickDetails(
-                movie.ui.quickDetails,
-                movie.timeRemainingOrRuntime,
-                Modifier.padding(start = HeaderUtils.startPadding),
+            QuickDetailsWithExtraRatings(
+                itemId = movie.id,
+                quickDetails = { QuickDetails(movie.ui.quickDetails, movie.timeRemainingOrRuntime) },
+                modifier = Modifier.padding(start = HeaderUtils.startPadding),
             )
 
             dto.genres?.letNotEmpty {

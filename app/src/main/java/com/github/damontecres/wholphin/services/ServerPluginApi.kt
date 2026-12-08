@@ -35,6 +35,7 @@ class ServerPluginApi
         companion object {
             private const val HOME_CONFIG_PATH = "homesettings"
             private const val SEERR_CONFIG_PATH = "seerrsettings"
+            private const val RATINGS_PATH = "ratings"
         }
 
         /**
@@ -90,7 +91,27 @@ class ServerPluginApi
             executeRequest<HomePageSettings>(HOME_CONFIG_PATH)?.takeIf { it.rows.isNotEmpty() }
 
         /**
+         * Extra ratings the server offers for an item (e.g. FilmAffinity), shown next to the
+         * star and the tomato; empty if the server has none.
+         */
+        suspend fun fetchExtraRatings(itemId: java.util.UUID): List<ExtraRating> =
+            executeRequest<ExtraRatings>("$RATINGS_PATH/" + itemId.toString().replace("-", ""))?.ratings.orEmpty()
+
+        /**
          * Get the [SeerrPluginSettings] as configured by teh server plugin, or null if none are configured
          */
         suspend fun fetchSeerrSettings(): SeerrPluginSettings? = executeRequest(SEERR_CONFIG_PATH)
     }
+
+@kotlinx.serialization.Serializable
+data class ExtraRatings(
+    val ratings: List<ExtraRating> = emptyList(),
+)
+
+/** A rating from another source, e.g. short = "FA", value = 7.4 */
+@kotlinx.serialization.Serializable
+data class ExtraRating(
+    val source: String = "",
+    val short: String = "",
+    val value: Double = 0.0,
+)

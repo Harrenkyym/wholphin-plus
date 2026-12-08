@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail.series
 
+import com.github.damontecres.wholphin.ui.components.QuickDetailsWithExtraRatings
 import android.content.res.Resources
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -719,10 +720,10 @@ fun SeriesDetailsHeader(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth(.60f),
         ) {
-            QuickDetails(
-                series.ui.quickDetails,
-                null,
-                Modifier.padding(start = HeaderUtils.startPadding),
+            QuickDetailsWithExtraRatings(
+                itemId = series.id,
+                quickDetails = { QuickDetails(series.ui.quickDetails, null) },
+                modifier = Modifier.padding(start = HeaderUtils.startPadding),
             )
             dto.studios?.let {
                 val studios = remember { series.studioNames }
