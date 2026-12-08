@@ -63,6 +63,8 @@ class TvProviderWorker
         private val api: ApiClient,
         private val latestNextUpService: LatestNextUpService,
         private val imageUrlService: ImageUrlService,
+        @param:com.github.damontecres.wholphin.services.hilt.AuthOkHttpClient
+        private val okHttpClient: okhttp3.OkHttpClient,
     ) : CoroutineWorker(context, workerParams) {
         fun BaseItem.getLocalImage(imageType: ImageType? = null): Uri? {
             val imageType =
@@ -159,10 +161,14 @@ class TvProviderWorker
 
                 Timber.d("Completed successfully")
             } catch (_: ApiClientException) {
+                PlusLauncherRows.scheduleNext(context, userId.toString(), serverId.toString())
                 return Result.retry()
             } catch (_: Exception) {
+                PlusLauncherRows.scheduleNext(context, userId.toString(), serverId.toString())
                 return Result.failure()
             }
+            // Wholphin+: keep the launcher in step with the home page every few minutes
+            PlusLauncherRows.scheduleNext(context, userId.toString(), serverId.toString())
             return Result.success()
         }
 
@@ -321,7 +327,54 @@ class TvProviderWorker
                     throw IllegalStateException("channelId was null")
                 }
             }
-            val programs = latest.map { convert(channelId, it).toContentValues() }.toTypedArray()
+            // Wholphin+: the rows the home page recommends, each as a channel, before "Recently added"
+            val plusRows = PlusLauncherRows.fetch(okHttpClient, api.baseUrl)
+            val plusPrograms = mutableListOf<android.content.ContentValues>()
+            val plusKeys = mutableSetOf<String>()
+            plusRows.orEmpty().forEach { row ->
+                val items =
+                    api.libraryApi
+                        .getItems(
+                            org.jellyfin.sdk.model.api.request.GetItemsRequest(
+                                ids = row.ids,
+                                fields = SlimItemFields,
+                                imageTypeLimit = 1,
+                            ),
+                        ).content.items
+                        .map { BaseItem(it, true) }
+                        .sortedBy { row.ids.indexOf(it.id) }
+                if (items.isEmpty()) return@forEach
+                val rowChannel = plusChannel(channelsPrefs, row.key, row.title) ?: return@forEach
+                plusKeys += row.key
+                items.forEach { plusPrograms += convert(rowChannel, it).toContentValues() }
+            }
+            if (plusRows != null) {
+                // Rows the home page no longer has
+                channelsPrefs.all.keys
+                    .filter { (it == "plus_hero" || it.startsWith("plus_row_")) && !it.endsWith("_title") && it !in plusKeys }
+                    .forEach { key ->
+                        channelsPrefs.getString(key, null)?.toUri()?.let { context.contentResolver.delete(it, null, null) }
+                        channelsPrefs.edit(true) {
+                            remove(key)
+                            remove(key + "_title")
+                        }
+                    }
+            }
+
+            val programs = (plusPrograms + latest.map { convert(channelId, it).toContentValues() }).toTypedArray()
+
+            // Only rewrite when something changed: no flicker every few minutes
+            val signature =
+                programs
+                    .joinToString("|") {
+                        "${it.getAsLong(TvContractCompat.PreviewPrograms.COLUMN_CHANNEL_ID)}:" +
+                            it.getAsString(TvContractCompat.PreviewPrograms.COLUMN_INTERNAL_PROVIDER_ID)
+                    }.hashCode()
+                    .toString()
+            if (channelsPrefs.getString("plus_signature_v", null) == signature) {
+                Timber.v("Launcher channels unchanged")
+                return
+            }
 
             // Delete & replace
             context.contentResolver.delete(TvContractCompat.PreviewPrograms.CONTENT_URI, null, null)
@@ -331,6 +384,51 @@ class TvProviderWorker
                     programs,
                 )
             Timber.v("Inserted $count records")
+            channelsPrefs.edit(true) { putString("plus_signature_v", signature) }
+        }
+
+        /** The channel for one of the home page's rows, created the first time; renamed if needed */
+        private fun plusChannel(
+            channelsPrefs: android.content.SharedPreferences,
+            key: String,
+            title: String,
+        ): Uri? {
+            val existing = channelsPrefs.getString(key, null)?.toUri()
+            if (existing != null) {
+                if (channelsPrefs.getString(key + "_title", null) != title) {
+                    val values =
+                        Channel
+                            .Builder()
+                            .setDisplayName(title)
+                            .setType(Channels.TYPE_PREVIEW)
+                            .setAppLinkIntent(Intent(context, MainActivity::class.java))
+                            .build()
+                            .toContentValues()
+                    val updated = context.contentResolver.update(existing, values, null, null)
+                    if (updated > 0) {
+                        channelsPrefs.edit(true) { putString(key + "_title", title) }
+                        return existing
+                    }
+                    // The channel is gone (the user removed it, or the system did): make it again
+                } else {
+                    return existing
+                }
+            }
+            val channel =
+                Channel
+                    .Builder()
+                    .apply {
+                        setDisplayName(title)
+                        setType(Channels.TYPE_PREVIEW)
+                        setAppLinkIntent(Intent(context, MainActivity::class.java))
+                    }.build()
+            val uri = context.contentResolver.insert(Channels.CONTENT_URI, channel.toContentValues()) ?: return null
+            channelsPrefs.edit(true) {
+                putString(key, uri.toString())
+                putString(key + "_title", title)
+            }
+            TvContractCompat.requestChannelBrowsable(context, ContentUris.parseId(uri))
+            return uri
         }
 
         private fun convert(
