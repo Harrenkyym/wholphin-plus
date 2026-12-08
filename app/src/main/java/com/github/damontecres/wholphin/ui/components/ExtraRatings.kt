@@ -177,7 +177,7 @@ fun GenresAndThemes(
 ) {
     val extras by viewModel.extras.collectAsState()
     val text =
-        listOf(genres.orEmpty().joinToString(" · "), extras.themes.joinToString(" · "))
+        listOf(extras.kind.orEmpty(), genres.orEmpty().joinToString(" · "), extras.themes.joinToString(" · "))
             .filter { it.isNotBlank() }
             .joinToString("  |  ")
     if (text.isNotBlank()) {

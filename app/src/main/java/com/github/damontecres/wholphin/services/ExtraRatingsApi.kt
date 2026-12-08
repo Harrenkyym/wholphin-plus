@@ -96,4 +96,5 @@ data class ItemExtras(
     /** direccion, guion, musica, fotografia -> names */
     @kotlinx.serialization.SerialName("equipo") val crew: Map<String, List<String>> = emptyMap(),
     @kotlinx.serialization.SerialName("solo_vo") val onlyOriginal: Boolean = false,
+    @kotlinx.serialization.SerialName("tipo") val kind: String? = null,
 )
