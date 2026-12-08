@@ -91,7 +91,7 @@ private suspend fun propose(
     }
 
 /**
- * Wholphin+: "¿Qué vemos?". Three one-touch questions (with whom, how long, what mood) give three
+ * Wholphin+: "¿Qué vemos?". Three one-touch questions (with whom, how long, what mood) give five
  * unwatched, well rated movies; "Sorpréndeme" goes straight to one at random (FilmAffinity 7+).
  */
 @Composable
@@ -164,10 +164,10 @@ fun WhatToWatchDialog(
                     Button(enabled = !busy, onClick = {
                         busy = true
                         scope.launch {
-                            results = propose(context, listOf("con" to company, "tiempo" to time, "apetece" to mood), 3)
+                            results = propose(context, listOf("con" to company, "tiempo" to time, "apetece" to mood), 5)
                             busy = false
                         }
-                    }) { Text(if (busy) "Buscando…" else "Ver 3 propuestas con esto") }
+                    }) { Text(if (busy) "Buscando…" else "Ver 5 propuestas con esto") }
                 }
                 results?.let { list ->
                     if (list.isEmpty()) {
@@ -187,7 +187,7 @@ fun WhatToWatchDialog(
                                         onOpen(item)
                                     },
                                     shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-                                    modifier = Modifier.width(150.dp),
+                                    modifier = Modifier.width(130.dp),
                                 ) {
                                     Column {
                                         coil3.compose.AsyncImage(
@@ -200,7 +200,21 @@ fun WhatToWatchDialog(
                                             item.title ?: "",
                                             style = MaterialTheme.typography.bodySmall,
                                             maxLines = 2,
-                                            modifier = Modifier.padding(6.dp),
+                                            modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp),
+                                        )
+                                        // As in the library: flag, year and FilmAffinity rating
+                                        val info = rememberPlusItemInfo(item)
+                                        val line =
+                                            listOfNotNull(
+                                                info?.flags?.firstOrNull()?.takeIf { it.isNotBlank() },
+                                                item.data.productionYear?.toString(),
+                                            ).joinToString(" ") +
+                                                (info?.faRating?.let { " · " + "%.1f".format(it).replace('.', ',') } ?: "")
+                                        Text(
+                                            line,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                                            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
                                         )
                                     }
                                 }
