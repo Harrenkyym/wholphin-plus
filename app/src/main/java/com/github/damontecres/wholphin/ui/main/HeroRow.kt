@@ -105,7 +105,10 @@ fun HeroRow(
     onPlayIndex: (Int, BaseItem) -> Unit,
     modifier: Modifier = Modifier,
     onFocusEnter: () -> Unit = {},
+    onOpenItem: (BaseItem) -> Unit = {},
 ) {
+    var whatToWatch by remember { mutableStateOf(false) }
+    if (whatToWatch) WhatToWatchDialog(onDismiss = { whatToWatch = false }, onOpen = onOpenItem)
     val count = items.size
     var index by remember(count) {
         mutableIntStateOf(initialIndex.coerceIn(0, (count - 1).coerceAtLeast(0)))
@@ -209,6 +212,15 @@ fun HeroRow(
                 Icon(Icons.Default.Info, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text("Más info")
+            }
+            // Wholphin+: help choosing ("¿Qué vemos?" and "Sorpréndeme")
+            Button(
+                onClick = { whatToWatch = true },
+                colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.18f)),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                modifier = Modifier.focusProperties { if (count > 1) up = rightArrow },
+            ) {
+                Text("¿Qué vemos?")
             }
         }
     }

@@ -449,6 +449,7 @@ fun HomePageContent(
                                             onLongClickIndex = { i, item -> onLongClickItem(RowColumn(rowIndex, i), item) },
                                             onPlayIndex = { i, item -> currentOnClickPlay(RowColumn(rowIndex, i), item) },
                                             onFocusEnter = { heroScope.launch { listState.animateScrollToItem(rowIndex) } },
+                                            onOpenItem = { item -> onClickItem(RowColumn(rowIndex, 0), item) },
                                             modifier = rowModifier.fillMaxWidth(),
                                         )
                                     } else if (row.items.isNotEmpty()) {

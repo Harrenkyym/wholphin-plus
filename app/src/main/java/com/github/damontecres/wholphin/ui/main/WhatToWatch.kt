@@ -1,0 +1,187 @@
+@file:OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
+
+package com.github.damontecres.wholphin.ui.main
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.tv.material3.Button
+import androidx.tv.material3.FilterChip
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
+import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.services.HomeSettingsService
+import com.github.damontecres.wholphin.ui.SlimItemFields
+import com.github.damontecres.wholphin.ui.cards.GridCard
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.decodeFromStream
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.model.api.request.GetItemsRequest
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
+import timber.log.Timber
+
+@Serializable
+private data class WhatToWatchDto(
+    val ids: List<String> = emptyList(),
+)
+
+private val WITH = listOf("" to "Da igual", "solo" to "Solo", "pareja" to "En pareja", "familia" to "En familia")
+private val TIME = listOf("" to "Da igual", "90" to "Menos de 1 h 30", "120" to "Hasta 2 h")
+private val MOOD = listOf("" to "Lo que sea", "reir" to "Reír", "emocion" to "Emocionarme", "tension" to "Tensión", "clasico" to "Un clásico")
+
+/** Up to [count] unwatched titles the server proposes (it gives candidates; watched ones go) */
+@OptIn(ExperimentalSerializationApi::class)
+private suspend fun propose(
+    context: android.content.Context,
+    params: List<Pair<String, String>>,
+    count: Int,
+): List<BaseItem> =
+    withContext(Dispatchers.IO) {
+        try {
+            val ep = EntryPointAccessors.fromApplication(context.applicationContext, PlusItemInfoEntryPoint::class.java)
+            val api = ep.apiClient()
+            val base = api.baseUrl?.trimEnd('/') ?: return@withContext emptyList()
+            val url =
+                "$base/wholphin/whattowatch".toHttpUrl().newBuilder().apply {
+                    params.forEach { (k, v) -> if (v.isNotEmpty()) addQueryParameter(k, v) }
+                }.build()
+            val ids =
+                ep.okHttpClient().newCall(Request(url)).execute().use { res ->
+                    if (res.isSuccessful) HomeSettingsService.jsonParser.decodeFromStream<WhatToWatchDto>(res.body.byteStream()).ids else emptyList()
+                }.mapNotNull { it.toUUIDOrNull() }
+            if (ids.isEmpty()) return@withContext emptyList()
+            val unwatched =
+                api.libraryApi
+                    .getItems(GetItemsRequest(ids = ids, isPlayed = false, fields = SlimItemFields))
+                    .content.items
+                    .associateBy { it.id }
+            ids.mapNotNull { unwatched[it] }.take(count).map { BaseItem(it) }
+        } catch (ex: Exception) {
+            Timber.w(ex, "What to watch")
+            emptyList()
+        }
+    }
+
+/**
+ * Wholphin+: "¿Qué vemos?". Three one-touch questions (with whom, how long, what mood) give three
+ * unwatched, well rated movies; "Sorpréndeme" goes straight to one at random (FilmAffinity 7+).
+ */
+@Composable
+fun WhatToWatchDialog(
+    onDismiss: () -> Unit,
+    onOpen: (BaseItem) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var company by remember { mutableStateOf("") }
+    var time by remember { mutableStateOf("") }
+    var mood by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<BaseItem>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth(.85f),
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(28.dp),
+            ) {
+                Text("¿Qué vemos?", style = MaterialTheme.typography.headlineSmall)
+                @Composable
+                fun Question(
+                    title: String,
+                    options: List<Pair<String, String>>,
+                    value: String,
+                    onValue: (String) -> Unit,
+                    modifier: Modifier = Modifier,
+                ) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+                        options.forEach { (v, label) ->
+                            FilterChip(selected = value == v, onClick = {
+                                onValue(v)
+                                results = null
+                            }) { Text(label) }
+                        }
+                    }
+                }
+                Question("¿Con quién?", WITH, company, { company = it }, Modifier.focusRequester(first))
+                Question("¿Cuánto tiempo?", TIME, time, { time = it })
+                Question("¿Qué te apetece?", MOOD, mood, { mood = it })
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(enabled = !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            results = propose(context, listOf("con" to company, "tiempo" to time, "apetece" to mood), 3)
+                            busy = false
+                        }
+                    }) { Text(if (busy) "Buscando…" else "Ver propuestas") }
+                    Button(enabled = !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            val one = propose(context, listOf("sorpresa" to "1"), 1).firstOrNull()
+                            busy = false
+                            if (one != null) {
+                                onDismiss()
+                                onOpen(one)
+                            } else {
+                                results = emptyList()
+                            }
+                        }
+                    }) { Text("Sorpréndeme") }
+                }
+                results?.let { list ->
+                    if (list.isEmpty()) {
+                        Text("No hay ninguna sin ver con eso. Prueba a cambiar alguna respuesta.")
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            list.forEach { item ->
+                                GridCard(
+                                    item = item,
+                                    onClick = {
+                                        onDismiss()
+                                        onOpen(item)
+                                    },
+                                    onLongClick = {},
+                                    modifier = Modifier.width(150.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
