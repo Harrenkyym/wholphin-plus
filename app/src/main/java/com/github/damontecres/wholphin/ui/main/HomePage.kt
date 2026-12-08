@@ -89,6 +89,7 @@ import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.util.HomeRowLoadingState
 import com.github.damontecres.wholphin.util.LoadingState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.DateTime
 import org.jellyfin.sdk.model.api.BaseItemKind
 import timber.log.Timber
@@ -313,6 +314,7 @@ fun HomePageContent(
         }
 
     val rowFocusRequesters = remember(homeRows.size) { List(homeRows.size) { FocusRequester() } }
+    val heroScope = androidx.compose.runtime.rememberCoroutineScope()
     var firstFocused by remember { mutableStateOf(false) }
 
     val currentPosition by rememberUpdatedState(position)
@@ -423,6 +425,7 @@ fun HomePageContent(
                                             onClickIndex = { i, item -> onClickItem(RowColumn(rowIndex, i), item) },
                                             onLongClickIndex = { i, item -> onLongClickItem(RowColumn(rowIndex, i), item) },
                                             onPlayIndex = { i, item -> currentOnClickPlay(RowColumn(rowIndex, i), item) },
+                                            onFocusEnter = { heroScope.launch { listState.animateScrollToItem(rowIndex) } },
                                             modifier = rowModifier.fillMaxWidth(),
                                         )
                                     } else if (row.items.isNotEmpty()) {

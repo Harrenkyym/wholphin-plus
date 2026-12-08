@@ -95,6 +95,7 @@ fun HeroRow(
     onLongClickIndex: (Int, BaseItem) -> Unit,
     onPlayIndex: (Int, BaseItem) -> Unit,
     modifier: Modifier = Modifier,
+    onFocusEnter: () -> Unit = {},
 ) {
     val count = items.size
     var index by remember(count) {
@@ -112,6 +113,11 @@ fun HeroRow(
     }
     LaunchedEffect(index, focused) {
         if (focused) currentOnFocusIndex(index)
+    }
+    // Coming back up from the rows: show the whole hero again, not just its buttons
+    val currentOnFocusEnter by rememberUpdatedState(onFocusEnter)
+    LaunchedEffect(focused) {
+        if (focused) currentOnFocusEnter()
     }
 
     val item = items.getOrNull(index)
