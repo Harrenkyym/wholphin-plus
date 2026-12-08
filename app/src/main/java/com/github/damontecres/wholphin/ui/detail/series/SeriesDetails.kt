@@ -722,7 +722,8 @@ fun SeriesDetailsHeader(
         ) {
             QuickDetailsWithExtraRatings(
                 itemId = series.id,
-                quickDetails = { QuickDetails(series.ui.quickDetails, null) },
+                details = series.ui.quickDetails,
+                timeRemaining = null,
                 modifier = Modifier.padding(start = HeaderUtils.startPadding),
             )
             dto.studios?.let {
@@ -733,9 +734,11 @@ fun SeriesDetailsHeader(
                     modifier = Modifier.padding(start = HeaderUtils.startPadding),
                 )
             }
-            dto.genres?.letNotEmpty {
-                GenreText(it, Modifier.padding(start = HeaderUtils.startPadding, bottom = 4.dp))
-            }
+            com.github.damontecres.wholphin.ui.components.GenresAndThemes(
+                itemId = series.id,
+                genres = dto.genres,
+                modifier = Modifier.padding(start = HeaderUtils.startPadding),
+            )
             com.github.damontecres.wholphin.ui.components.ThemesAndCountries(
                 itemId = series.id,
                 modifier = Modifier.padding(start = HeaderUtils.startPadding, bottom = 4.dp),
@@ -756,6 +759,10 @@ fun SeriesDetailsHeader(
                         },
                 )
             }
+            com.github.damontecres.wholphin.ui.components.CrewLines(
+                itemId = series.id,
+                modifier = Modifier.padding(start = HeaderUtils.startPadding, top = 4.dp),
+            )
         }
     }
 }

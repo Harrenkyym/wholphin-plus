@@ -58,7 +58,8 @@ class ExtraRatingsViewModel
 @Composable
 fun QuickDetailsWithExtraRatings(
     itemId: UUID,
-    quickDetails: @Composable () -> Unit,
+    details: com.github.damontecres.wholphin.data.model.QuickDetailsData?,
+    timeRemaining: kotlin.time.Duration?,
     modifier: Modifier = Modifier,
     viewModel: ExtraRatingsViewModel =
         hiltViewModel<ExtraRatingsViewModel, ExtraRatingsViewModel.Factory>(
@@ -67,22 +68,29 @@ fun QuickDetailsWithExtraRatings(
         ),
 ) {
     val ratings by viewModel.ratings.collectAsState()
+    val style = MaterialTheme.typography.titleSmall
+    val inline = rememberQuickDetailsContentMap(style)
     Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier,
     ) {
-        quickDetails()
+        // Year, length, age rating; then FilmAffinity (the main one), then IMDb's star and the tomato
+        QuickDetails(details?.copy(communityRating = null, criticRating = null), null)
         ratings.forEach { r ->
             Text(
                 buildAnnotatedString {
+                    append("  \u2022  ")
                     withStyle(SpanStyle(color = Color(0xFFF5C518), fontWeight = FontWeight.Bold)) { append(r.short) }
                     append(" ")
-                    append("%.1f".format(r.value))
+                    append("%.1f".format(r.value).replace('.', ','))
                 },
-                style = MaterialTheme.typography.titleSmall,
+                style = style,
+                maxLines = 1,
             )
         }
+        QuickDetailsText(details?.communityRating, Modifier, style, inline)
+        QuickDetailsText(details?.criticRating, Modifier, style, inline)
+        if (timeRemaining != null) TimeRemaining(timeRemaining, textStyle = style)
     }
 }
 
@@ -121,10 +129,72 @@ fun ThemesAndCountries(
         ),
 ) {
     val extras by viewModel.extras.collectAsState()
-    if (extras.themes.isNotEmpty()) {
-        GenreText(listOf("Temáticas: " + extras.themes.joinToString(", ")), modifier)
-    }
     if (extras.countries.isNotEmpty()) {
-        GenreText(listOf("Nacionalidad: " + extras.countries.joinToString(", ")), modifier)
+        GenreText(listOf(extras.countries.joinToString(" · ")), modifier)
+    }
+}
+
+/** "Drama · Comedia | Navidad · Familia": the genres, then the themes after a bar */
+@Composable
+fun GenresAndThemes(
+    itemId: UUID,
+    genres: List<String>?,
+    modifier: Modifier = Modifier,
+    viewModel: ItemExtrasViewModel =
+        hiltViewModel<ItemExtrasViewModel, ItemExtrasViewModel.Factory>(
+            key = "extras_$itemId",
+            creationCallback = { it.create(itemId) },
+        ),
+) {
+    val extras by viewModel.extras.collectAsState()
+    val text =
+        listOf(genres.orEmpty().joinToString(" · "), extras.themes.joinToString(" · "))
+            .filter { it.isNotBlank() }
+            .joinToString("  |  ")
+    if (text.isNotBlank()) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = modifier,
+        )
+    }
+}
+
+/** After the overview: Dirección, Guion, Música, Fotografía (what the server knows) */
+@Composable
+fun CrewLines(
+    itemId: UUID,
+    modifier: Modifier = Modifier,
+    viewModel: ItemExtrasViewModel =
+        hiltViewModel<ItemExtrasViewModel, ItemExtrasViewModel.Factory>(
+            key = "extras_$itemId",
+            creationCallback = { it.create(itemId) },
+        ),
+) {
+    val extras by viewModel.extras.collectAsState()
+    val lines =
+        listOf("direccion" to "Dirección", "guion" to "Guion", "musica" to "Música", "fotografia" to "Fotografía")
+            .mapNotNull { (k, label) -> extras.crew[k]?.takeIf { it.isNotEmpty() }?.let { label to it.joinToString(" · ") } }
+    if (lines.isEmpty()) return
+    androidx.compose.foundation.layout.Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier,
+    ) {
+        lines.forEach { (label, names) ->
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(label) }
+                    append("  ")
+                    append(names)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
     }
 }

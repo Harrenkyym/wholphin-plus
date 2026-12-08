@@ -66,13 +66,16 @@ fun MovieDetailsHeader(
         ) {
             QuickDetailsWithExtraRatings(
                 itemId = movie.id,
-                quickDetails = { QuickDetails(movie.ui.quickDetails, movie.timeRemainingOrRuntime) },
+                details = movie.ui.quickDetails,
+                timeRemaining = movie.timeRemainingOrRuntime,
                 modifier = Modifier.padding(start = HeaderUtils.startPadding),
             )
 
-            dto.genres?.letNotEmpty {
-                GenreText(it, Modifier.padding(start = HeaderUtils.startPadding))
-            }
+            com.github.damontecres.wholphin.ui.components.GenresAndThemes(
+                itemId = movie.id,
+                genres = dto.genres,
+                modifier = Modifier.padding(start = HeaderUtils.startPadding),
+            )
             com.github.damontecres.wholphin.ui.components.ThemesAndCountries(
                 itemId = movie.id,
                 modifier = Modifier.padding(start = HeaderUtils.startPadding),
@@ -115,23 +118,11 @@ fun MovieDetailsHeader(
                 )
             }
 
-            val directorName =
-                remember(movie.data.people) {
-                    movie.data.people
-                        ?.filter { it.type == PersonKind.DIRECTOR && it.name.isNotNullOrBlank() }
-                        ?.joinToString(", ") { it.name!! }
-                        ?.takeIf { it.isNotNullOrBlank() }
-                }
-
-            directorName
-                ?.let {
-                    Text(
-                        text = stringResource(R.string.directed_by, it),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(start = HeaderUtils.startPadding),
-                    )
-                }
+            // Wholphin+: Dirección, Guion, Música, Fotografía (instead of "Directed by")
+            com.github.damontecres.wholphin.ui.components.CrewLines(
+                itemId = movie.id,
+                modifier = Modifier.padding(start = HeaderUtils.startPadding, top = 4.dp),
+            )
         }
     }
 }

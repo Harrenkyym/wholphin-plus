@@ -91,4 +91,6 @@ class ItemExtrasApi
 data class ItemExtras(
     @kotlinx.serialization.SerialName("temas") val themes: List<String> = emptyList(),
     @kotlinx.serialization.SerialName("paises") val countries: List<String> = emptyList(),
+    /** direccion, guion, musica, fotografia -> names */
+    @kotlinx.serialization.SerialName("equipo") val crew: Map<String, List<String>> = emptyMap(),
 )
