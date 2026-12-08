@@ -29,9 +29,9 @@ class PersonRolesApi
         private val api: ApiClient,
     ) {
         @OptIn(ExperimentalSerializationApi::class)
-        suspend fun fetchRoles(name: String): List<PersonRoleIds> =
+        suspend fun fetchRoles(name: String): PersonRoles =
             withContext(WholphinDispatchers.IO) {
-                val base = api.baseUrl?.trimEnd('/') ?: return@withContext emptyList()
+                val base = api.baseUrl?.trimEnd('/') ?: return@withContext PersonRoles()
                 val url =
                     base
                         .plus("/wholphin/person")
@@ -42,22 +42,32 @@ class PersonRolesApi
                 try {
                     okHttpClient.newCall(Request(url)).execute().use { res ->
                         if (res.isSuccessful) {
-                            HomeSettingsService.jsonParser
-                                .decodeFromStream<PersonRolesDto>(res.body.byteStream())
-                                .roles
-                                .map { r -> PersonRoleIds(r.role, r.ids.mapNotNull { it.toUUIDOrNull() }) }
+                            val dto = HomeSettingsService.jsonParser.decodeFromStream<PersonRolesDto>(res.body.byteStream())
+                            PersonRoles(
+                                dto.roles.map { r -> PersonRoleIds(r.role, r.ids.mapNotNull { it.toUUIDOrNull() }) },
+                                dto.complete,
+                            )
                         } else {
-                            emptyList()
+                            PersonRoles()
                         }
                     }
                 } catch (ex: Exception) {
                     Timber.w(ex, "Could not fetch person roles")
-                    emptyList()
+                    PersonRoles()
                 }
             }
     }
 
-/** Jellyfin person type (e.g. "Actor") and the ids of the person's titles with that role */
+/**
+ * A person's titles by role; [complete] means every role is there (including "Other"), so there is
+ * no need to ask the server role by role.
+ */
+data class PersonRoles(
+    val roles: List<PersonRoleIds> = emptyList(),
+    val complete: Boolean = false,
+)
+
+/** Jellyfin person type (e.g. "Actor", or "Other") and the ids of the person's titles with that role */
 data class PersonRoleIds(
     val role: String,
     val ids: List<UUID>,
@@ -66,6 +76,7 @@ data class PersonRoleIds(
 @Serializable
 data class PersonRolesDto(
     val roles: List<PersonRoleDto> = emptyList(),
+    val complete: Boolean = false,
 )
 
 @Serializable

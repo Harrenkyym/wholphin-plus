@@ -176,7 +176,7 @@ class PersonViewModel
             val byRole = arrayOfNulls<List<BaseItem>>(PERSON_ROLES.size)
             val fast = HashMap<String, List<BaseItem>>()
 
-            fun publish(all: List<BaseItem>? = null) {
+            fun publish(all: List<BaseItem>? = fast["Other"]) {
                 val rows =
                     PERSON_ROLES
                         .mapIndexed { i, (title, types) ->
@@ -185,7 +185,7 @@ class PersonViewModel
                         }.filter { it.items.isNotEmpty() }
                         .sortedByDescending { it.items.size }
                 val seen = rows.flatMap { r -> r.items.map { it.id } }.toSet()
-                val other = all?.filter { it.id !in seen }.orEmpty()
+                val other = all?.filter { it.id !in seen }?.distinctBy { it.id }.orEmpty()
                 _state.update {
                     it.copy(roleRows = rows + listOfNotNull(other.takeIf { o -> o.isNotEmpty() }?.let { o -> PersonRoleRow(R.string.person_role_other, o) }))
                 }
@@ -193,14 +193,15 @@ class PersonViewModel
 
             try {
                 if (name != null) {
-                    personRolesApi.fetchRoles(name).let { roles ->
-                        val ids = roles.flatMap { it.ids }.distinct()
-                        if (ids.isNotEmpty()) {
-                            val items = fetchByIds(ids).associateBy { it.id }
-                            roles.forEach { r -> fast[r.role] = r.ids.mapNotNull { items[it] } }
-                            publish()
-                        }
+                    val known = personRolesApi.fetchRoles(name)
+                    val ids = known.roles.flatMap { it.ids }.distinct()
+                    if (ids.isNotEmpty()) {
+                        val items = fetchByIds(ids).associateBy { it.id }
+                        known.roles.forEach { r -> fast[r.role] = r.ids.mapNotNull { items[it] } }
+                        publish()
                     }
+                    // The server already gave every role: no need for the slow per-role queries
+                    if (known.complete) return
                 }
                 coroutineScope {
                     PERSON_ROLES.forEachIndexed { i, (_, types) ->
