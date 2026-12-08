@@ -96,6 +96,8 @@ data class Award(
     @SerialName("Interpretes") val performers: List<String> = emptyList(),
     /** A list (AFI, NBR...): being on it is neither a win nor a nomination */
     @SerialName("EsLista") val isList: Boolean = false,
+    /** The edition ("Óscar 1961") is a collection: open it as one, the same page as from the awards library */
+    @SerialName("EdicionEsColeccion") val editionIsCollection: Boolean = false,
 ) {
     /** "Mejor actriz principal (Emma Stone)" */
     val label: String

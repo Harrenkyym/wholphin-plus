@@ -336,19 +336,21 @@ fun CollectionDetailsContent(
                         HiddenFocusBox {
                             itemsContentHasFocus = false
                         }
-                        if (state.viewOptions.cardViewOptions.showDetails) {
-                            HomePageHeader(
-                                item = focusedItem,
-                                showLogo = preferences.appPreferences.interfacePreferences.showLogos,
-                                modifier =
-                                    Modifier
-                                        .padding(
-                                            start = HeaderUtils.startPadding,
-                                            top = HeaderUtils.topPadding,
-                                            bottom = 8.dp,
-                                        ).height(HeaderUtils.height),
-                            )
-                        }
+                        // Wholphin+: the collection's own header stays (only its buttons go), instead
+                        // of switching to the focused title's header
+                        CollectionDetailsHeader(
+                            collection = state.collection!!,
+                            showLogo = preferences.appPreferences.interfacePreferences.showLogos,
+                            logoImageUrl = state.logoImageUrl,
+                            overviewOnClick = overviewOnClick,
+                            bringIntoViewRequester = bringIntoViewRequester,
+                            modifier =
+                                Modifier
+                                    .padding(
+                                        top = HeaderUtils.topPadding,
+                                        bottom = HeaderUtils.bottomPadding,
+                                    ).height(HeaderUtils.height),
+                        )
                     }
                 } else {
                     // Show collection header

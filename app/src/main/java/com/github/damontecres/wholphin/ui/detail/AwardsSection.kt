@@ -82,7 +82,15 @@ fun groupAwards(awards: List<Award>): List<AwardLine> {
             Triple(
                 pos,
                 key,
-                AwardLine(key.first, key.second, won, list.filter { !it.won }, collection ?: edition, collection != null, list.all { it.isList }),
+                AwardLine(
+                    key.first,
+                    key.second,
+                    won,
+                    list.filter { !it.won },
+                    collection ?: edition,
+                    collection != null || list.any { it.editionIsCollection },
+                    list.all { it.isList },
+                ),
             )
         }.sortedWith(
             compareBy<Triple<Int, Pair<String, String>, AwardLine>>(
