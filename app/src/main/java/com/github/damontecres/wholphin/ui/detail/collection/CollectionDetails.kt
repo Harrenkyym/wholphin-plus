@@ -433,7 +433,17 @@ fun CollectionDetailsContent(
                         onSelect = { ids -> awardCategory = ids },
                     )
                     val shown = awardCategory?.toSet()
-                    val shownState = if (shown == null) state else state.copy(items = state.items.filter { it != null && it.id in shown })
+                    // With "separate by type" on, the titles come in separateItems, not in items:
+                    // the edition's grid takes them from there ("Sin resultados" otherwise)
+                    val allItems =
+                        if (state.viewOptions.separateTypes) {
+                            state.separateItems.values
+                                .filterIsInstance<com.github.damontecres.wholphin.util.HomeRowLoadingState.Success>()
+                                .flatMap { it.items }
+                        } else {
+                            state.items
+                        }
+                    val shownState = state.copy(items = if (shown == null) allItems else allItems.filter { it != null && it.id in shown })
                     CollectionMixedGrid(
                         preferences = preferences,
                         state = shownState,
