@@ -43,7 +43,21 @@ fun PersonRow(
             it.type == org.jellyfin.sdk.model.api.PersonKind.ACTOR ||
                 it.type == org.jellyfin.sdk.model.api.PersonKind.GUEST_STAR
         }
-    val crew = people.filter { it !in cast }
+    // Direction, writing, music, cinematography and the other awarded jobs; production last
+    val crewOrder =
+        listOf(
+            org.jellyfin.sdk.model.api.PersonKind.DIRECTOR,
+            org.jellyfin.sdk.model.api.PersonKind.WRITER,
+            org.jellyfin.sdk.model.api.PersonKind.COMPOSER,
+            org.jellyfin.sdk.model.api.PersonKind.UNKNOWN,
+            org.jellyfin.sdk.model.api.PersonKind.EDITOR,
+        )
+    val crew =
+        people
+            .filter { it !in cast }
+            .sortedBy {
+                if (it.type == org.jellyfin.sdk.model.api.PersonKind.PRODUCER) 99 else crewOrder.indexOf(it.type).let { i -> if (i < 0) 50 else i }
+            }
     if (title == R.string.people_title && cast.isNotEmpty() && crew.isNotEmpty()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
