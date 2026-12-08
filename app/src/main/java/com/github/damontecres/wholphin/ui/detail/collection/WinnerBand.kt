@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,6 +24,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.AwardsService
+import com.github.damontecres.wholphin.services.NominatedCategory
 import com.github.damontecres.wholphin.ui.launchIO
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -36,8 +38,14 @@ import java.util.UUID
 data class CollectionWinners(
     val ids: Set<String> = emptySet(),
     val text: String = "",
+    /** In an award edition collection: each title's categories (won first) */
+    val categories: Map<String, List<NominatedCategory>> = emptyMap(),
 ) {
-    fun isWinner(id: UUID?) = id != null && id.toString().replace("-", "") in ids
+    private fun key(id: UUID?) = id?.toString()?.replace("-", "")
+
+    fun isWinner(id: UUID?) = key(id) in ids
+
+    fun categoriesOf(id: UUID?): List<NominatedCategory> = categories[key(id)].orEmpty()
 }
 
 @HiltViewModel(assistedFactory = CollectionWinnersViewModel.Factory::class)
@@ -58,9 +66,28 @@ class CollectionWinnersViewModel
         init {
             viewModelScope.launchIO {
                 val config = awardsService.config() ?: return@launchIO
-                if (!config.showWinnerBand) return@launchIO
-                val ids = awardsService.collectionWinners(collectionId)
-                if (ids.isNotEmpty()) _winners.value = CollectionWinners(ids.toSet(), config.winnerBandText)
+                // Edition collection ("Óscar 2025"): categories of each title, winners = won anything
+                val nominations = awardsService.collectionNominations(collectionId)
+                val categories =
+                    nominations
+                        ?.items
+                        ?.associate { it.itemId.replace("-", "").lowercase() to it.categories.sortedByDescending { c -> c.won } }
+                        .orEmpty()
+                val winners =
+                    if (nominations != null) {
+                        categories.filterValues { list -> list.any { it.won } }.keys
+                    } else {
+                        // Category collection: the plugin's winners list
+                        awardsService.collectionWinners(collectionId).map { it.lowercase() }.toSet()
+                    }
+                if (winners.isNotEmpty() || categories.isNotEmpty()) {
+                    _winners.value =
+                        CollectionWinners(
+                            ids = if (config.showWinnerBand) winners else emptySet(),
+                            text = config.winnerBandText,
+                            categories = categories,
+                        )
+                }
             }
         }
     }
@@ -104,4 +131,33 @@ fun BoxScope.WinnerBand(
                     .padding(vertical = 3.dp),
         )
     }
+}
+
+/** Under a poster in an award edition collection: its categories, won ones in gold with a star */
+@Composable
+fun NominationsText(
+    categories: List<NominatedCategory>,
+    modifier: Modifier = Modifier,
+) {
+    if (categories.isEmpty()) return
+    Text(
+        text =
+            androidx.compose.ui.text.buildAnnotatedString {
+                categories.forEachIndexed { i, c ->
+                    if (i > 0) append(" · ")
+                    if (c.won) {
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFD4AF37), fontWeight = FontWeight.Bold)) {
+                            append("★ " + c.category)
+                        }
+                    } else {
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF9E9E9E))) { append(c.category) }
+                    }
+                }
+            },
+        fontSize = 10.sp,
+        lineHeight = 12.sp,
+        maxLines = 3,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier.padding(top = 2.dp, start = 2.dp, end = 2.dp),
+    )
 }

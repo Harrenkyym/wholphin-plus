@@ -53,6 +53,13 @@ class AwardsService
 
         suspend fun itemAwards(itemId: UUID): ItemAwards? = get("Items/" + itemId.toString().replace("-", ""))
 
+        /**
+         * Nominations of an award edition collection (e.g. "Óscar 2025"): for each title, its
+         * categories and whether it won each one. Null if the plugin does not offer it.
+         */
+        suspend fun collectionNominations(collectionId: UUID): CollectionNominations? =
+            get("Colecciones/" + collectionId.toString().replace("-", "") + "/Candidaturas")
+
         /** Winners (ids in "N" format) of an award category collection; empty for any other collection */
         suspend fun collectionWinners(collectionId: UUID): List<String> =
             get<CollectionWinnersDto>("Colecciones/" + collectionId.toString().replace("-", "") + "/Ganadoras")
@@ -91,3 +98,23 @@ data class Award(
 data class CollectionWinnersDto(
     @SerialName("Ganadoras") val winners: List<String> = emptyList(),
 )
+
+@Serializable
+data class CollectionNominations(
+    @SerialName("Categorias") val categories: List<String> = emptyList(),
+    @SerialName("Elementos") val items: List<NominatedItem> = emptyList(),
+)
+
+@Serializable
+data class NominatedItem(
+    @SerialName("ItemId") val itemId: String,
+    @SerialName("Categorias") val categories: List<NominatedCategory> = emptyList(),
+)
+
+@Serializable
+data class NominatedCategory(
+    @SerialName("Categoria") val category: String,
+    @SerialName("Resultado") val result: String = "",
+) {
+    val won get() = result.equals("ganadora", ignoreCase = true) || result.equals("winner", ignoreCase = true)
+}

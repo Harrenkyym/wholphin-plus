@@ -63,21 +63,24 @@ fun CollectionMixedGrid(
                     onFocusPosition.invoke(RowColumn(0, newPosition))
                 },
                 cardContent = { (item, index, onClick, onLongClick, widthPx, mod) ->
-                    Box {
-                        GridCard(
-                            item = item,
-                            onClick = onClick,
-                            onLongClick = onLongClick,
-                            imageContentScale = cardViewOptions.contentScale.scale,
-                            imageAspectRatio = cardViewOptions.aspectRatio.ratio,
-                            imageType = cardViewOptions.imageType,
-                            showTitle = cardViewOptions.showTitles,
-                            fillWidth = widthPx,
-                            modifier = mod,
-                        )
-                        if (winners.isWinner(item?.id)) {
-                            WinnerBand(winners.text)
+                    Column {
+                        Box {
+                            GridCard(
+                                item = item,
+                                onClick = onClick,
+                                onLongClick = onLongClick,
+                                imageContentScale = cardViewOptions.contentScale.scale,
+                                imageAspectRatio = cardViewOptions.aspectRatio.ratio,
+                                imageType = cardViewOptions.imageType,
+                                showTitle = cardViewOptions.showTitles,
+                                fillWidth = widthPx,
+                                modifier = mod,
+                            )
+                            if (winners.isWinner(item?.id)) {
+                                WinnerBand(winners.text)
+                            }
                         }
+                        NominationsText(winners.categoriesOf(item?.id))
                     }
                 },
                 columns = cardViewOptions.columns,
