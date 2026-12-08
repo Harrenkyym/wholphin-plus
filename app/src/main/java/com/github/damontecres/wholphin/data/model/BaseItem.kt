@@ -70,6 +70,8 @@ data class BaseItem(
             BaseItemKind.SERIES -> data.seriesProductionYears
             BaseItemKind.AUDIO -> listOf(data.album, artistsString).joinNotBlank(" - ")
             BaseItemKind.MUSIC_ALBUM -> listOf(data.albumArtist ?: artistsString, data.productionYear?.toString()).joinNotBlank(" - ")
+            // Wholphin+: no year under collections, lists, awards or folders (it means nothing there)
+            BaseItemKind.BOX_SET, BaseItemKind.FOLDER, BaseItemKind.COLLECTION_FOLDER, BaseItemKind.PLAYLIST -> null
             else -> data.productionYear?.toString()
         }
     }

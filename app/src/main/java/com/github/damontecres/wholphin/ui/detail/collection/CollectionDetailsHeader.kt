@@ -55,15 +55,9 @@ fun CollectionDetailsHeader(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth(.60f),
         ) {
-            QuickDetails(
-                collection.ui.quickDetails,
-                collection.timeRemainingOrRuntime,
-                Modifier.padding(start = HeaderUtils.startPadding),
-            )
-
-            dto.genres?.letNotEmpty {
-                GenreText(it, Modifier.padding(start = HeaderUtils.startPadding))
-            }
+            // Wholphin+: no year or genres for a collection; what it holds instead
+            // ("12 películas, 3 documentales")
+            CollectionContents(collection.id, Modifier.padding(start = HeaderUtils.startPadding))
             dto.taglines?.firstOrNull()?.let { tagline ->
                 Text(
                     text = tagline,
