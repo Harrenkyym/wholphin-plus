@@ -209,8 +209,24 @@ class HomeSettingsService
             currentSettings.update { HomePageResolvedSettings.EMPTY }
 
             Timber.v("Getting setting for %s", user.id)
-            val settings =
+            // When the server offers a home page (companion plugin), it is always used: the server
+            // decides what everyone sees and it changes every day. The user's own source is the
+            // fallback if the server has none or fails.
+            val fromPlugin =
                 try {
+                    if (serverRepository.serverPluginInstalled.value || serverPluginApi.checkInstalled()) {
+                        fetchSettingsFor(user.id, HomePageSettingsSource.PLUGIN)
+                    } else {
+                        null
+                    }
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Error loading settings from the server plugin")
+                    null
+                }
+            val settings =
+                fromPlugin ?: try {
                     fetchSettingsFor(user.id, user.config.homeSettingsSource)
                 } catch (ex: CancellationException) {
                     throw ex
