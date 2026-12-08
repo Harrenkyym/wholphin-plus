@@ -52,6 +52,12 @@ class AwardsService
         suspend fun config(): AwardsConfig? = config ?: get<AwardsConfig>("Config")?.also { config = it }
 
         suspend fun itemAwards(itemId: UUID): ItemAwards? = get("Items/" + itemId.toString().replace("-", ""))
+
+        /** Winners (ids in "N" format) of an award category collection; empty for any other collection */
+        suspend fun collectionWinners(collectionId: UUID): List<String> =
+            get<CollectionWinnersDto>("Colecciones/" + collectionId.toString().replace("-", "") + "/Ganadoras")
+                ?.winners
+                .orEmpty()
     }
 
 @Serializable
@@ -79,4 +85,9 @@ data class Award(
     @SerialName("ColeccionId") val collectionId: String? = null,
     @SerialName("EdicionId") val editionId: String? = null,
     @SerialName("PremioId") val awardId: String? = null,
+)
+
+@Serializable
+data class CollectionWinnersDto(
+    @SerialName("Ganadoras") val winners: List<String> = emptyList(),
 )

@@ -44,6 +44,8 @@ fun CollectionMixedGrid(
             val density = LocalDensity.current
 
             val cardViewOptions = state.viewOptions.cardViewOptions
+            // Inside an award category collection its winners carry the winner band
+            val winners = state.collection?.let { rememberCollectionWinners(it.id) } ?: CollectionWinners()
             CardGrid(
                 pager = state.items,
                 onClickItem = { index: Int, item: BaseItem -> onClickItem.invoke(RowColumn(0, index), item) },
@@ -61,17 +63,21 @@ fun CollectionMixedGrid(
                     onFocusPosition.invoke(RowColumn(0, newPosition))
                 },
                 cardContent = { (item, index, onClick, onLongClick, widthPx, mod) ->
-                    GridCard(
-                        item = item,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                        imageContentScale = cardViewOptions.contentScale.scale,
-                        imageAspectRatio = cardViewOptions.aspectRatio.ratio,
-                        imageType = cardViewOptions.imageType,
-                        showTitle = cardViewOptions.showTitles,
-                        fillWidth = widthPx,
-                        modifier = mod,
-                    )
+                    Box(modifier = mod) {
+                        GridCard(
+                            item = item,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                            imageContentScale = cardViewOptions.contentScale.scale,
+                            imageAspectRatio = cardViewOptions.aspectRatio.ratio,
+                            imageType = cardViewOptions.imageType,
+                            showTitle = cardViewOptions.showTitles,
+                            fillWidth = widthPx,
+                        )
+                        if (winners.isWinner(item?.id)) {
+                            WinnerBand(winners.text)
+                        }
+                    }
                 },
                 columns = cardViewOptions.columns,
                 spacing = cardViewOptions.spacing.dp,
