@@ -28,9 +28,9 @@ object PlusIdLists {
         return listOf(ticket)
     }
 
-    fun resolve(ids: List<UUID>?): List<UUID>? = ids?.singleOrNull()?.let { lists[it] }
+    fun resolve(ids: Collection<UUID>?): List<UUID>? = ids?.singleOrNull()?.let { lists[it] }
 
-    fun isTicket(ids: List<UUID>?): Boolean = resolve(ids) != null
+    fun isTicket(ids: Collection<UUID>?): Boolean = resolve(ids) != null
 }
 
 /** Pages a ticket's ids: each request carries only the ids of its page (the ticket goes first) */
