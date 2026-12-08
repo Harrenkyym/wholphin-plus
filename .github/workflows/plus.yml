@@ -21,7 +21,8 @@ defaults:
 
 concurrency:
   group: ${{ github.workflow }}
-  cancel-in-progress: true
+  # Queue instead of cancelling: a cancelled run mails the owner for nothing.
+  cancel-in-progress: false
 
 env:
   GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx12g -XX:MaxMetaspaceSize=1024m'"
