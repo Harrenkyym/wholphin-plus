@@ -58,6 +58,7 @@ data class AwardLine(
     val nominated: List<Award>,
     val linkId: UUID?,
     val linkIsCollection: Boolean,
+    val isList: Boolean = false,
 ) {
     val total get() = won.size + nominated.size
 }
@@ -81,7 +82,7 @@ fun groupAwards(awards: List<Award>): List<AwardLine> {
             Triple(
                 pos,
                 key,
-                AwardLine(key.first, key.second, won, list.filter { !it.won }, collection ?: edition, collection != null),
+                AwardLine(key.first, key.second, won, list.filter { !it.won }, collection ?: edition, collection != null, list.all { it.isList }),
             )
         }.sortedWith(
             compareBy<Triple<Int, Pair<String, String>, AwardLine>>(
@@ -123,8 +124,8 @@ class AwardsViewModel
                 _block.value =
                     AwardsBlock(
                         title = config.title,
-                        wins = awards.count { it.won },
-                        nominations = awards.size,
+                        wins = awards.count { it.won && !it.isList },
+                        nominations = awards.count { !it.isList },
                         lines = groupAwards(awards),
                     )
             }
@@ -198,13 +199,16 @@ private fun AwardLineRow(
                 append(line.name)
             }
             when {
+                // A list (AFI, NBR...): just where it is, no "nominated"
+                line.isList -> append(": " + (line.won + line.nominated).joinToString(", ") { it.label })
+
                 line.won.isNotEmpty() -> {
                     append(if (line.won.size > 1) ": " + plural(line.won.size, "premio", "premios") + ": " else ": ")
-                    append(line.won.joinToString(", ") { it.category })
+                    append(line.won.joinToString(", ") { it.label })
                     if (line.total > line.won.size) append(". " + plural(line.total, "nominación", "nominaciones"))
                 }
 
-                line.total == 1 -> append(": nominada a " + line.nominated.first().category)
+                line.total == 1 -> append(": nominada a " + line.nominated.first().label)
 
                 else -> append(": " + plural(line.total, "nominación", "nominaciones"))
             }

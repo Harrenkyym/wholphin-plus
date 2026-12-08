@@ -92,7 +92,15 @@ data class Award(
     @SerialName("ColeccionId") val collectionId: String? = null,
     @SerialName("EdicionId") val editionId: String? = null,
     @SerialName("PremioId") val awardId: String? = null,
-)
+    /** Who was nominated in a performance category ("Emma Stone") */
+    @SerialName("Interpretes") val performers: List<String> = emptyList(),
+    /** A list (AFI, NBR...): being on it is neither a win nor a nomination */
+    @SerialName("EsLista") val isList: Boolean = false,
+) {
+    /** "Mejor actriz principal (Emma Stone)" */
+    val label: String
+        get() = if (performers.isEmpty()) category else "$category (${performers.joinToString(", ")})"
+}
 
 @Serializable
 data class CollectionWinnersDto(
