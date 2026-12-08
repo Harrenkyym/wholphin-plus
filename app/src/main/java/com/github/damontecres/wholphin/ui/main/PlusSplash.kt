@@ -39,7 +39,7 @@ object PlusStartup {
     const val NO_HOME_MILLIS = 4_000L
 
     /** Never hold the app longer than this */
-    const val MAX_MILLIS = 25_000L
+    const val MAX_MILLIS = 45_000L
 
     fun homeLoaded() {
         ready.value = true

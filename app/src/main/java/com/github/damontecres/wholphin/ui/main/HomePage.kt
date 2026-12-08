@@ -345,8 +345,12 @@ fun HomePageContent(
     // Wholphin+: the splash goes away once the home page has rows to show
     LaunchedEffect(homeRows) {
         PlusStartup.homeSeen = true
-        if (homeRows.any { it is HomeRowLoadingState.Success && it.items.isNotEmpty() }) {
-            delay(700) // the first backdrop and logo
+        // Every row answered (none still "loading") and at least one has titles
+        val allLoaded =
+            homeRows.isNotEmpty() &&
+                homeRows.none { it is HomeRowLoadingState.Loading || it is HomeRowLoadingState.Pending }
+        if (allLoaded && homeRows.any { it is HomeRowLoadingState.Success && it.items.isNotEmpty() }) {
+            delay(1500) // the first backdrop, logo and posters
             PlusStartup.homeLoaded()
         }
     }
