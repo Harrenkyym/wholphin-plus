@@ -366,6 +366,8 @@ data class HeroSlide(
     val directors: List<String> = emptyList(),
     /** The main actors, names only */
     val cast: List<String> = emptyList(),
+    /** "SOLO VO": no Spanish audio */
+    val onlyOriginal: Boolean = false,
 )
 
 /**

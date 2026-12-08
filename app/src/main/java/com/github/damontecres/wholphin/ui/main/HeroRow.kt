@@ -299,6 +299,7 @@ private fun HeroInfo(
             genres = slide?.genres.orEmpty(),
             themes = slide?.themes.orEmpty(),
             highlight = slide?.highlight,
+            onlyOriginal = slide?.onlyOriginal == true,
         )
         slide?.phrase?.takeIf { it.isNotBlank() }?.let {
             Text(

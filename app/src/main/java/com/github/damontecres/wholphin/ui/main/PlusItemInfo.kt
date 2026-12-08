@@ -49,6 +49,8 @@ data class PlusItemInfo(
     @SerialName("destacado") val highlight: String? = null,
     @SerialName("reparto") val cast: List<String> = emptyList(),
     @SerialName("equipo") val crew: Map<String, List<String>> = emptyMap(),
+    /** No Spanish audio and an original version that isn't Spanish */
+    @SerialName("solo_vo") val onlyOriginal: Boolean = false,
 ) {
     val countriesWithFlags: List<String>
         get() = countries.mapIndexed { i, c -> listOf(flags.getOrNull(i).orEmpty(), c).filter { it.isNotBlank() }.joinToString(" ") }
@@ -122,10 +124,11 @@ fun PlusInfoTop(
     genres: List<String>,
     themes: List<String>,
     highlight: String?,
+    onlyOriginal: Boolean = false,
 ) {
     val details = item?.ui?.quickDetails
     val style = MaterialTheme.typography.titleSmall
-    val inline = rememberQuickDetailsContentMap(style)
+    val inline = rememberPlusRatingsContentMap(style)
     if (details != null) {
         val basic = details.basic
         val cut = basic.text.indexOf(DOT)
@@ -139,13 +142,7 @@ fun PlusInfoTop(
                     append(basic)
                     if (countries.isNotEmpty()) append(DOT + countries.joinToString(" · "))
                 }
-                faRating?.let {
-                    append(DOT)
-                    withStyle(SpanStyle(color = Gold, fontWeight = FontWeight.Bold)) { append("FA") }
-                    append(" " + "%.1f".format(it).replace('.', ','))
-                }
-                details.communityRating?.let { append(it) }
-                details.criticRating?.let { append(it) }
+                appendPlusRatings(faRating, item.data.communityRating, item.data.criticRating)
                 endsAt(item)?.let { append(DOT + it) }
             }
         Text(text, style = style, inlineContent = inline)
@@ -157,7 +154,8 @@ fun PlusInfoTop(
     if (genresThemes.isNotBlank()) {
         Text(genresThemes, style = MaterialTheme.typography.bodyMedium)
     }
-    highlight?.let {
+    if (onlyOriginal) PlusOnlyOriginalBadge()
+    highlight?.takeIf { it.isNotBlank() }?.let {
         Text("🏆 $it", style = MaterialTheme.typography.titleSmall, color = Gold, fontWeight = FontWeight.Bold)
     }
 }
@@ -189,7 +187,8 @@ fun PlusCrewLine(
 private fun endsAt(item: BaseItem): String? {
     if (item.type != BaseItemKind.MOVIE) return null
     val left: Duration = item.timeRemainingOrRuntime ?: return null
-    return "Termina a las " + LocalTime.now().plusSeconds(left.inWholeSeconds).format(DateTimeFormatter.ofPattern("HH:mm"))
+    // Non-breaking spaces: it wraps as a whole, never split
+    return "Termina\u00A0a\u00A0las\u00A0" + LocalTime.now().plusSeconds(left.inWholeSeconds).format(DateTimeFormatter.ofPattern("HH:mm"))
 }
 
 /** The header above a row for a movie or show, like the hero's info (no buttons) */
@@ -205,5 +204,6 @@ fun PlusRowHeaderInfo(
         genres = info.genres,
         themes = info.themes.take(3),
         highlight = info.highlight,
+        onlyOriginal = info.onlyOriginal,
     )
 }
