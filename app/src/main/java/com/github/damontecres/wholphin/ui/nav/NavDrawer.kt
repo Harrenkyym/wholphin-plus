@@ -343,7 +343,9 @@ fun NavDrawer(
                 ) {
                     // Even though some must be clicked, focusing on it should clear other focused items
                     val interactionSource = remember { MutableInteractionSource() }
-                    val userImageUrl = remember(user) { viewModel.getUserImage(user) }
+                    // Wholphin+: no picture (the initial instead). Asking for a user picture that
+                    // doesn't exist was retried every few seconds (404s on the server)
+                    val userImageUrl: String? = null
                     ProfileIcon(
                         user = user,
                         imageUrl = userImageUrl,
