@@ -66,8 +66,40 @@ fun QuickDetailsWithExtraRatings(
             key = "ratings_$itemId",
             creationCallback = { it.create(itemId) },
         ),
+    extrasViewModel: ItemExtrasViewModel =
+        hiltViewModel<ItemExtrasViewModel, ItemExtrasViewModel.Factory>(
+            key = "extras_$itemId",
+            creationCallback = { it.create(itemId) },
+        ),
 ) {
     val ratings by viewModel.ratings.collectAsState()
+    val extras by extrasViewModel.extras.collectAsState()
+    // The countries, with their flag, right after the year: "1976 • 🇺🇸 Estados Unidos • 2h"
+    val countries =
+        extras.countries.mapIndexed { i, c -> listOf(extras.flags.getOrNull(i).orEmpty(), c).filter { it.isNotBlank() }.joinToString(" ") }
+    val dot = "  \u2022  "
+    val withCountries =
+        details?.let { d ->
+            if (countries.isEmpty()) {
+                d
+            } else {
+                val basic = d.basic
+                val cut = basic.text.indexOf(dot)
+                d.copy(
+                    basic =
+                        buildAnnotatedString {
+                            if (cut > 0) {
+                                append(basic.subSequence(0, cut))
+                                append(dot + countries.joinToString(" · "))
+                                append(basic.subSequence(cut, basic.length))
+                            } else {
+                                append(basic)
+                                append(dot + countries.joinToString(" · "))
+                            }
+                        },
+                )
+            }
+        }
     val style = MaterialTheme.typography.titleSmall
     val inline = rememberQuickDetailsContentMap(style)
     Row(
@@ -75,7 +107,7 @@ fun QuickDetailsWithExtraRatings(
         modifier = modifier,
     ) {
         // Year, length, age rating; then FilmAffinity (the main one), then IMDb's star and the tomato
-        QuickDetails(details?.copy(communityRating = null, criticRating = null), null)
+        QuickDetails(withCountries?.copy(communityRating = null, criticRating = null), null)
         ratings.forEach { r ->
             Text(
                 buildAnnotatedString {
@@ -128,10 +160,7 @@ fun ThemesAndCountries(
             creationCallback = { it.create(itemId) },
         ),
 ) {
-    val extras by viewModel.extras.collectAsState()
-    if (extras.countries.isNotEmpty()) {
-        GenreText(listOf(extras.countries.joinToString(" · ")), modifier)
-    }
+    // The countries now go right after the year (QuickDetailsWithExtraRatings)
 }
 
 /** "Drama · Comedia | Navidad · Familia": the genres, then the themes after a bar */
