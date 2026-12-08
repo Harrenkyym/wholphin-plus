@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="person_role_acting">Interpretación</string>
+    <string name="person_role_directing">Dirección</string>
+    <string name="person_role_writing">Guion</string>
+    <string name="person_role_producing">Producción</string>
+    <string name="person_role_music">Música</string>
+    <string name="person_role_other">Otros trabajos</string>
+</resources>

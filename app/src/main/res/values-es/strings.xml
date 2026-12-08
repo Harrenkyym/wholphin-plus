@@ -756,10 +756,4 @@
         <item quantity="many">%1$d Episodios</item>
         <item quantity="other">%1$d Episodios</item>
     </plurals>
-    <string name="person_role_acting">Interpretación</string>
-    <string name="person_role_directing">Dirección</string>
-    <string name="person_role_writing">Guion</string>
-    <string name="person_role_producing">Producción</string>
-    <string name="person_role_music">Música</string>
-    <string name="person_role_other">Otros trabajos</string>
 </resources>

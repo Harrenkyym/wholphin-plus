@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="person_role_acting">Acting</string>
+    <string name="person_role_directing">Directing</string>
+    <string name="person_role_writing">Writing</string>
+    <string name="person_role_producing">Producing</string>
+    <string name="person_role_music">Music</string>
+    <string name="person_role_other">Other work</string>
+</resources>
