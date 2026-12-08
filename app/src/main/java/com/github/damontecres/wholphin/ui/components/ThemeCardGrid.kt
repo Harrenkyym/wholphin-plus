@@ -22,7 +22,7 @@ import com.github.damontecres.wholphin.data.model.HomeGetItemsFilter
 import com.github.damontecres.wholphin.data.model.HomeRowConfig
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.NavigationManager
-import com.github.damontecres.wholphin.services.ServerPluginApi
+import com.github.damontecres.wholphin.services.ServerThemesApi
 import com.github.damontecres.wholphin.ui.OneTimeLaunchedEffect
 import com.github.damontecres.wholphin.ui.cards.GenreCard
 import com.github.damontecres.wholphin.ui.detail.CardGrid
@@ -58,7 +58,7 @@ class ThemeViewModel
     @AssistedInject
     constructor(
         private val api: ApiClient,
-        private val serverPluginApi: ServerPluginApi,
+        private val serverThemesApi: ServerThemesApi,
         private val imageUrlService: ImageUrlService,
         private val serverRepository: ServerRepository,
         val navigationManager: NavigationManager,
@@ -78,7 +78,7 @@ class ThemeViewModel
                 try {
                     val type = if (itemType == BaseItemKind.SERIES) "Series" else "Movie"
                     val themes =
-                        serverPluginApi.fetchThemes(type).mapNotNull { t ->
+                        serverThemesApi.fetchThemes(type).mapNotNull { t ->
                             val ids = t.ids.mapNotNull { it.toUUIDOrNull() }
                             if (ids.isEmpty()) {
                                 null
