@@ -1,3 +1,5 @@
+@file:OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
+
 package com.github.damontecres.wholphin.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
