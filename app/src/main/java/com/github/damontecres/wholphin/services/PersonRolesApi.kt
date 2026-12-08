@@ -44,7 +44,7 @@ class PersonRolesApi
                         if (res.isSuccessful) {
                             val dto = HomeSettingsService.jsonParser.decodeFromStream<PersonRolesDto>(res.body.byteStream())
                             PersonRoles(
-                                dto.roles.map { r -> PersonRoleIds(r.role, r.ids.mapNotNull { it.toUUIDOrNull() }) },
+                                dto.roles.map { r -> PersonRoleIds(r.role, r.ids.mapNotNull { it.toUUIDOrNull() }, r.label) },
                                 dto.complete,
                             )
                         } else {
@@ -71,6 +71,8 @@ data class PersonRoles(
 data class PersonRoleIds(
     val role: String,
     val ids: List<UUID>,
+    /** The row's title as the server names it ("Sale en", "Bandas sonoras", "Fotografía"...) */
+    val label: String? = null,
 )
 
 @Serializable
@@ -83,4 +85,5 @@ data class PersonRolesDto(
 data class PersonRoleDto(
     val role: String,
     val ids: List<String> = emptyList(),
+    val label: String? = null,
 )

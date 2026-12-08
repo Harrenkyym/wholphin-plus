@@ -197,6 +197,23 @@ class PersonViewModel
                     val ids = known.roles.flatMap { it.ids }.distinct()
                     if (ids.isNotEmpty()) {
                         val items = fetchByIds(ids).associateBy { it.id }
+                        if (known.complete && known.roles.any { it.label != null }) {
+                            // The server's own rows: Interpretación, Sale en (documentaries),
+                            // Conciertos, Dirección, Bandas sonoras, Fotografía, Vestuario...
+                            val rows =
+                                known.roles
+                                    .filter { it.role != "Other" }
+                                    .map { r -> PersonRoleRow(R.string.person_role_other, r.ids.mapNotNull { items[it] }, r.label ?: r.role) }
+                                    .filter { it.items.isNotEmpty() }
+                                    .sortedByDescending { it.items.size }
+                            val other =
+                                known.roles
+                                    .firstOrNull { it.role == "Other" }
+                                    ?.let { r -> PersonRoleRow(R.string.person_role_other, r.ids.mapNotNull { items[it] }) }
+                                    ?.takeIf { it.items.isNotEmpty() }
+                            _state.update { it.copy(roleRows = rows + listOfNotNull(other)) }
+                            return
+                        }
                         known.roles.forEach { r -> fast[r.role] = r.ids.mapNotNull { items[it] } }
                         publish()
                     }
@@ -306,6 +323,8 @@ private val PERSON_ROLES =
 data class PersonRoleRow(
     @param:StringRes val title: Int,
     val items: List<BaseItem>,
+    /** Title given by the server, used instead of [title] */
+    val label: String? = null,
 )
 
 data class PersonState(
@@ -479,7 +498,7 @@ fun PersonPageContent(
         itemsIndexed(roleRows) { i, role ->
             val rowState = RowLoadingState.Success(role.items)
             LoadingRow(
-                title = rowTitle(stringResource(role.title), rowState),
+                title = rowTitle(role.label ?: stringResource(role.title), rowState),
                 state = rowState,
                 rowIndex = 1 + i,
                 position = position,
