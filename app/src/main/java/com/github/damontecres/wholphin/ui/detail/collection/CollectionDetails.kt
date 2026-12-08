@@ -416,7 +416,30 @@ fun CollectionDetailsContent(
                         up = focusRequester
                     }.focusRequester(contentFocusRequester),
         ) {
-            if (state.viewOptions.separateTypes) {
+            // Wholphin+: an award edition ("Óscar 2025") always shows as a grid, with the winner
+            // band and each title's categories, and a bar to see one category
+            val awardWinners = state.collection?.let { rememberCollectionWinners(it.id) }
+            if (awardWinners != null && awardWinners.isEdition) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    AwardCategoryBar(
+                        winners = awardWinners,
+                        selectedIds = state.itemFilter.ids,
+                        onSelect = { ids -> onFilterChange(state.itemFilter.copy(ids = ids)) },
+                    )
+                    CollectionMixedGrid(
+                        preferences = preferences,
+                        state = state,
+                        onClickItem = onClickItem,
+                        onLongClickItem = onLongClickItem,
+                        onClickPlay = onClickPlay,
+                        letterPosition = letterPosition,
+                        modifier = Modifier.fillMaxSize(),
+                        onFocusPosition = {
+                            focusedItem = state.items.getOrNull(it.column)
+                        },
+                    )
+                }
+            } else if (state.viewOptions.separateTypes) {
                 CollectionRows(
                     preferences = preferences,
                     state = state,

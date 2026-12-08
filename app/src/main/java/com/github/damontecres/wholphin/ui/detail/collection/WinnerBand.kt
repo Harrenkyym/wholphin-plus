@@ -40,7 +40,18 @@ data class CollectionWinners(
     val text: String = "",
     /** In an award edition collection: each title's categories (won first) */
     val categories: Map<String, List<NominatedCategory>> = emptyMap(),
+    /** The edition's categories, in the award's own order */
+    val categoryOrder: List<String> = emptyList(),
 ) {
+    val isEdition get() = categories.isNotEmpty()
+
+    /** Ids (any format) of the titles nominated in [category] */
+    fun idsIn(category: String): List<java.util.UUID> =
+        categories
+            .filterValues { list -> list.any { it.category == category } }
+            .keys
+            .mapNotNull { k -> runCatching { java.util.UUID.fromString(k.replaceFirst(Regex("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})"), "$1-$2-$3-$4-$5")) }.getOrNull() }
+
     private fun key(id: UUID?) = id?.toString()?.replace("-", "")
 
     fun isWinner(id: UUID?) = key(id) in ids
@@ -86,6 +97,7 @@ class CollectionWinnersViewModel
                             ids = if (config.showWinnerBand) winners else emptySet(),
                             text = config.winnerBandText,
                             categories = categories,
+                            categoryOrder = nominations?.categories.orEmpty(),
                         )
                 }
             }
@@ -160,4 +172,41 @@ fun NominationsText(
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = modifier.padding(top = 2.dp, start = 2.dp, end = 2.dp),
     )
+}
+
+
+/**
+ * Wholphin+: in an award edition collection ("Óscar 2025"), a bar with its categories; choosing one
+ * shows only the titles nominated in it ("Todas" shows them all again).
+ */
+@OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
+@androidx.compose.runtime.Composable
+fun AwardCategoryBar(
+    winners: CollectionWinners,
+    selectedIds: Collection<java.util.UUID>?,
+    onSelect: (List<java.util.UUID>?) -> Unit,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+) {
+    val selected = selectedIds?.toSet()
+    androidx.compose.foundation.lazy.LazyRow(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        modifier = modifier,
+    ) {
+        item {
+            androidx.tv.material3.FilterChip(selected = selected == null, onClick = { onSelect(null) }) {
+                androidx.tv.material3.Text("Todas")
+            }
+        }
+        items(winners.categoryOrder.size) { i ->
+            val cat = winners.categoryOrder[i]
+            val ids = winners.idsIn(cat)
+            if (ids.isNotEmpty()) {
+                androidx.tv.material3.FilterChip(
+                    selected = selected != null && selected == ids.toSet(),
+                    onClick = { onSelect(ids) },
+                ) { androidx.tv.material3.Text(cat) }
+            }
+        }
+    }
 }
