@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,8 +120,11 @@ fun GridCard(
                             .padding(horizontal = 4.dp)
                             .enableMarquee(focusedAfterDelay),
                 )
+                // Wholphin+: flag, year and FilmAffinity rating under movies and shows
+                val plusCards by PlusCardSubtitles.cards.collectAsState()
+                PlusCardSubtitles.ensureLoaded(androidx.compose.ui.platform.LocalContext.current)
                 Text(
-                    text = item?.subtitle ?: "",
+                    text = PlusCardSubtitles.subtitle(item, plusCards) ?: item?.subtitle ?: "",
                     maxLines = 1,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,
