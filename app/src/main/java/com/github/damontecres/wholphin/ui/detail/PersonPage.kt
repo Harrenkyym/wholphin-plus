@@ -1,8 +1,7 @@
 package com.github.damontecres.wholphin.ui.detail
 
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -107,6 +106,7 @@ class PersonViewModel
         val navigationManager: NavigationManager,
         private val favoriteWatchManager: FavoriteWatchManager,
         private val seerrService: SeerrService,
+        private val personRolesApi: com.github.damontecres.wholphin.services.PersonRolesApi,
         @Assisted val itemId: UUID,
     ) : ViewModel() {
         @AssistedFactory
@@ -136,7 +136,7 @@ class PersonViewModel
                 try {
                     val person = updatePerson()
                     val dto = person.data
-                    viewModelScope.launchIO { fetchRoles(person.id) }
+                    viewModelScope.launchIO { fetchRoles(person.id, person.name) }
                     if ((dto.episodeCount ?: 0) > 0) {
                         fetchRow(person.id, BaseItemKind.EPISODE) { state, row ->
                             state.copy(episodes = row)
@@ -164,28 +164,65 @@ class PersonViewModel
          * The person's movies and shows split by what they did in each one (acting, directing,
          * writing, producing, music, other). A title appears under every role the person had in it.
          * Roles with more titles come first; "other" is always last.
+         *
+         * Asking the server for a person's titles can take many seconds on big libraries, so rows
+         * appear as soon as each one is known: first the roles the companion plugin knows (fast),
+         * then each role as the server answers, merged with what is already shown.
          */
-        private suspend fun fetchRoles(personId: UUID) {
-            try {
-                val (byRole, all) =
-                    coroutineScope {
-                        val roles = PERSON_ROLES.map { (_, types) -> async { fetchTitles(personId, types) } }
-                        val everything = async { fetchTitles(personId, null) }
-                        roles.awaitAll() to everything.await()
-                    }
-                val seen = byRole.flatten().map { it.id }.toSet()
+        private suspend fun fetchRoles(
+            personId: UUID,
+            name: String?,
+        ) {
+            val byRole = arrayOfNulls<List<BaseItem>>(PERSON_ROLES.size)
+            val fast = HashMap<String, List<BaseItem>>()
+
+            fun publish(all: List<BaseItem>? = null) {
                 val rows =
                     PERSON_ROLES
-                        .mapIndexed { i, (title, _) -> PersonRoleRow(title, byRole[i]) }
-                        .filter { it.items.isNotEmpty() }
-                        .sortedByDescending { it.items.size } +
-                        listOf(PersonRoleRow(R.string.person_role_other, all.filter { it.id !in seen }))
-                            .filter { it.items.isNotEmpty() }
-                _state.update { it.copy(roleRows = rows) }
+                        .mapIndexed { i, (title, types) ->
+                            val known = types.flatMap { fast[it].orEmpty() }
+                            PersonRoleRow(title, mergeTitles(byRole[i].orEmpty(), known))
+                        }.filter { it.items.isNotEmpty() }
+                        .sortedByDescending { it.items.size }
+                val seen = rows.flatMap { r -> r.items.map { it.id } }.toSet()
+                val other = all?.filter { it.id !in seen }.orEmpty()
+                _state.update {
+                    it.copy(roleRows = rows + listOfNotNull(other.takeIf { o -> o.isNotEmpty() }?.let { o -> PersonRoleRow(R.string.person_role_other, o) }))
+                }
+            }
+
+            try {
+                if (name != null) {
+                    personRolesApi.fetchRoles(name).let { roles ->
+                        val ids = roles.flatMap { it.ids }.distinct()
+                        if (ids.isNotEmpty()) {
+                            val items = fetchByIds(ids).associateBy { it.id }
+                            roles.forEach { r -> fast[r.role] = r.ids.mapNotNull { items[it] } }
+                            publish()
+                        }
+                    }
+                }
+                coroutineScope {
+                    PERSON_ROLES.forEachIndexed { i, (_, types) ->
+                        launch {
+                            byRole[i] = fetchTitles(personId, types)
+                            publish()
+                        }
+                    }
+                }
+                publish(fetchTitles(personId, null))
             } catch (ex: Exception) {
                 Timber.e(ex, "Error fetching roles for $personId")
             }
         }
+
+        private suspend fun fetchByIds(ids: List<UUID>): List<BaseItem> =
+            ids.chunked(100).flatMap { chunk ->
+                api.libraryApi
+                    .getItems(GetItemsRequest(ids = chunk, fields = ItemRowFields))
+                    .content.items
+                    .map { BaseItem(it) }
+            }
 
         private suspend fun fetchTitles(
             personId: UUID,
@@ -662,4 +699,13 @@ private fun PersonPreview() {
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/** Titles from the server first (in its order), then any others already known that it did not list */
+private fun mergeTitles(
+    fromServer: List<BaseItem>,
+    known: List<BaseItem>,
+): List<BaseItem> {
+    val ids = fromServer.map { it.id }.toSet()
+    return fromServer + known.filter { it.id !in ids }.distinctBy { it.id }
 }
