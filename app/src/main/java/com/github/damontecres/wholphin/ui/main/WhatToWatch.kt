@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -174,17 +175,35 @@ fun WhatToWatchDialog(
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             list.forEach { item ->
-                                GridCard(
-                                    item = item,
+                                // A real poster (vertical), whatever the card settings say
+                                val posterUrl =
+                                    remember(item.id) {
+                                        val ep = EntryPointAccessors.fromApplication(context.applicationContext, PlusItemInfoEntryPoint::class.java)
+                                        ep.apiClient().baseUrl?.trimEnd('/') + "/Items/" + item.id + "/Images/Primary?fillWidth=300&quality=90"
+                                    }
+                                androidx.tv.material3.Surface(
                                     onClick = {
                                         onDismiss()
                                         onOpen(item)
                                     },
-                                    onLongClick = {},
-                                    imageContentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                    fillWidth = 300,
+                                    shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
                                     modifier = Modifier.width(150.dp),
-                                )
+                                ) {
+                                    Column {
+                                        coil3.compose.AsyncImage(
+                                            model = posterUrl,
+                                            contentDescription = item.title,
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+                                        )
+                                        Text(
+                                            item.title ?: "",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 2,
+                                            modifier = Modifier.padding(6.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
