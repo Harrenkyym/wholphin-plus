@@ -85,3 +85,46 @@ fun QuickDetailsWithExtraRatings(
         }
     }
 }
+
+@HiltViewModel(assistedFactory = ItemExtrasViewModel.Factory::class)
+class ItemExtrasViewModel
+    @AssistedInject
+    constructor(
+        private val itemExtrasApi: com.github.damontecres.wholphin.services.ItemExtrasApi,
+        @Assisted private val itemId: UUID,
+    ) : ViewModel() {
+        @AssistedFactory
+        interface Factory {
+            fun create(itemId: UUID): ItemExtrasViewModel
+        }
+
+        private val _extras = MutableStateFlow(com.github.damontecres.wholphin.services.ItemExtras())
+        val extras: StateFlow<com.github.damontecres.wholphin.services.ItemExtras> = _extras
+
+        init {
+            viewModelScope.launchIO { _extras.value = itemExtrasApi.fetch(itemId) }
+        }
+    }
+
+/**
+ * Under the genres, with their same look: the item's themes (e.g. FilmAffinity subgenres) and
+ * countries, as the server offers them. Nothing if the server has none.
+ */
+@Composable
+fun ThemesAndCountries(
+    itemId: UUID,
+    modifier: Modifier = Modifier,
+    viewModel: ItemExtrasViewModel =
+        hiltViewModel<ItemExtrasViewModel, ItemExtrasViewModel.Factory>(
+            key = "extras_$itemId",
+            creationCallback = { it.create(itemId) },
+        ),
+) {
+    val extras by viewModel.extras.collectAsState()
+    if (extras.themes.isNotEmpty()) {
+        GenreText(listOf("Temáticas: " + extras.themes.joinToString(", ")), modifier)
+    }
+    if (extras.countries.isNotEmpty()) {
+        GenreText(listOf("Nacionalidad: " + extras.countries.joinToString(", ")), modifier)
+    }
+}

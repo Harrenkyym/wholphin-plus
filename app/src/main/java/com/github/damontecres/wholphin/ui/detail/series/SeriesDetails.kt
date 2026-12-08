@@ -736,6 +736,10 @@ fun SeriesDetailsHeader(
             dto.genres?.letNotEmpty {
                 GenreText(it, Modifier.padding(start = HeaderUtils.startPadding, bottom = 4.dp))
             }
+            com.github.damontecres.wholphin.ui.components.ThemesAndCountries(
+                itemId = series.id,
+                modifier = Modifier.padding(start = HeaderUtils.startPadding, bottom = 4.dp),
+            )
             dto.overview?.let { overview ->
                 OverviewText(
                     overview = overview,

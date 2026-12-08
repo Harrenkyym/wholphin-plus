@@ -58,3 +58,37 @@ data class ExtraRating(
     val short: String = "",
     val value: Double = 0.0,
 )
+
+/** Extra details the server offers for an item (/wholphin/details/{id}): themes and countries */
+@Singleton
+class ItemExtrasApi
+    @Inject
+    constructor(
+        @param:AuthOkHttpClient private val okHttpClient: OkHttpClient,
+        private val api: ApiClient,
+    ) {
+        @OptIn(ExperimentalSerializationApi::class)
+        suspend fun fetch(itemId: UUID): ItemExtras =
+            withContext(WholphinDispatchers.IO) {
+                val id = itemId.toString().replace("-", "")
+                val url = api.baseUrl?.trimEnd('/')?.let { "$it/wholphin/details/$id" } ?: return@withContext ItemExtras()
+                try {
+                    okHttpClient.newCall(Request(url.toHttpUrl())).execute().use { res ->
+                        if (res.isSuccessful) {
+                            HomeSettingsService.jsonParser.decodeFromStream<ItemExtras>(res.body.byteStream())
+                        } else {
+                            ItemExtras()
+                        }
+                    }
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Could not fetch item extras")
+                    ItemExtras()
+                }
+            }
+    }
+
+@Serializable
+data class ItemExtras(
+    @kotlinx.serialization.SerialName("temas") val themes: List<String> = emptyList(),
+    @kotlinx.serialization.SerialName("paises") val countries: List<String> = emptyList(),
+)

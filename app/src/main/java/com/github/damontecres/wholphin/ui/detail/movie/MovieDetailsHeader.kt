@@ -73,6 +73,10 @@ fun MovieDetailsHeader(
             dto.genres?.letNotEmpty {
                 GenreText(it, Modifier.padding(start = HeaderUtils.startPadding))
             }
+            com.github.damontecres.wholphin.ui.components.ThemesAndCountries(
+                itemId = movie.id,
+                modifier = Modifier.padding(start = HeaderUtils.startPadding),
+            )
 
             VideoStreamDetails(
                 chosenStreams = chosenStreams,
