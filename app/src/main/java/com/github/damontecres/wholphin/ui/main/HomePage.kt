@@ -342,6 +342,14 @@ fun HomePageContent(
             }
         }
     }
+    // Wholphin+: the splash goes away once the home page has rows to show
+    LaunchedEffect(homeRows) {
+        PlusStartup.homeSeen = true
+        if (homeRows.any { it is HomeRowLoadingState.Success && it.items.isNotEmpty() }) {
+            delay(700) // the first backdrop and logo
+            PlusStartup.homeLoaded()
+        }
+    }
     LaunchedEffect(onUpdateBackdrop, focusedItem) {
         focusedItem?.let { onUpdateBackdrop.invoke(it) }
     }

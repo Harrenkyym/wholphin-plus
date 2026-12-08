@@ -22,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.core.DataStore
 import androidx.lifecycle.ViewModel
@@ -230,7 +232,13 @@ class MainActivity : AppCompatActivity() {
         viewModel.appStart(intent)
         setContent {
             MaterialTheme(colorScheme = PurpleThemeColors.darkScheme) {
-                Surface(Modifier.fillMaxSize()) {
+                // Wholphin+: the logo covers the app until its home page is ready (keys wait too)
+                Surface(
+                    Modifier.fillMaxSize().onPreviewKeyEvent {
+                        !com.github.damontecres.wholphin.ui.main.PlusStartup.ready.value &&
+                            it.key != androidx.compose.ui.input.key.Key.Back
+                    },
+                ) {
                     val userPreferences by userPreferencesService.flow.collectAsState(null)
                     if (userPreferences == null) {
                         // Show loading page if it is taking a while to get app preferences
@@ -281,6 +289,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     }
+                    com.github.damontecres.wholphin.ui.main.PlusSplash()
                 }
             }
         }
