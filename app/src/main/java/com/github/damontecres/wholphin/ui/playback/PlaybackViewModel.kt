@@ -1144,7 +1144,23 @@ class PlaybackViewModel
 
                         null -> {
                             Timber.v("No next up")
+                            // Wholphin+: a movie of a saga ends -> the next one of the saga, if unseen
+                            val ended = currentItem
+                            val nextInSaga =
+                                if (ended is PlaylistItem.Media && ended.item.type == org.jellyfin.sdk.model.api.BaseItemKind.MOVIE) {
+                                    com.github.damontecres.wholphin.services.PlusSagas.next(context, ended.item.id)
+                                } else {
+                                    null
+                                }
                             navigationManager.goBack()
+                            if (nextInSaga != null) {
+                                navigationManager.navigateTo(
+                                    com.github.damontecres.wholphin.ui.nav.Destination.MediaItem(
+                                        nextInSaga,
+                                        org.jellyfin.sdk.model.api.BaseItemKind.MOVIE,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
