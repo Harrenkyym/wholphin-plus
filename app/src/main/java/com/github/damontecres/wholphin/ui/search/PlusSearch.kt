@@ -36,8 +36,16 @@ object PlusSearch {
     }
 
     @Serializable
+    private data class SimilarDto(
+        @SerialName("la_tienes") val have: String? = null,
+        val ids: List<String> = emptyList(),
+    )
+
+    @Serializable
     private data class ResultDto(
         @SerialName("titulos") val titles: List<String> = emptyList(),
+        /** Not in the library: the ones like it that are ("No la tienes, pero tienes estas parecidas") */
+        @SerialName("parecidas") val similar: SimilarDto? = null,
     )
 
     /** Ids of the titles of that kind, best first; null if the server can't search */
@@ -58,7 +66,9 @@ object PlusSearch {
                         .build()
                 deps.okHttpClient().newCall(Request(url)).execute().use { res ->
                     if (res.isSuccessful) {
-                        HomeSettingsService.jsonParser.decodeFromStream<ResultDto>(res.body.byteStream()).titles.mapNotNull { it.toUUIDOrNull() }
+                        HomeSettingsService.jsonParser.decodeFromStream<ResultDto>(res.body.byteStream()).let { r ->
+                            r.titles.ifEmpty { listOfNotNull(r.similar?.have) + r.similar?.ids.orEmpty() }
+                        }.mapNotNull { it.toUUIDOrNull() }
                     } else {
                         null
                     }
