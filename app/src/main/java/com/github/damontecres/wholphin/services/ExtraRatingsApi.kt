@@ -95,4 +95,5 @@ data class ItemExtras(
     @kotlinx.serialization.SerialName("banderas") val flags: List<String> = emptyList(),
     /** direccion, guion, musica, fotografia -> names */
     @kotlinx.serialization.SerialName("equipo") val crew: Map<String, List<String>> = emptyMap(),
+    @kotlinx.serialization.SerialName("solo_vo") val onlyOriginal: Boolean = false,
 )

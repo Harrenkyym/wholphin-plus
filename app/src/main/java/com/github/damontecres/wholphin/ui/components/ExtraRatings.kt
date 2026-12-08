@@ -1,5 +1,8 @@
 package com.github.damontecres.wholphin.ui.components
 
+import com.github.damontecres.wholphin.ui.main.appendPlusRatings
+import com.github.damontecres.wholphin.ui.main.rememberPlusRatingsContentMap
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
@@ -60,6 +63,8 @@ fun QuickDetailsWithExtraRatings(
     itemId: UUID,
     details: com.github.damontecres.wholphin.data.model.QuickDetailsData?,
     timeRemaining: kotlin.time.Duration?,
+    communityRating: Float? = null,
+    criticRating: Float? = null,
     modifier: Modifier = Modifier,
     viewModel: ExtraRatingsViewModel =
         hiltViewModel<ExtraRatingsViewModel, ExtraRatingsViewModel.Factory>(
@@ -101,21 +106,16 @@ fun QuickDetailsWithExtraRatings(
             }
         }
     val style = MaterialTheme.typography.titleSmall
-    val inline = rememberQuickDetailsContentMap(style)
+    val inline = rememberPlusRatingsContentMap(style)
     // One text that wraps (never cut): year, countries, runtime, FA, IMDb's star, tomato, ends at
     val text =
         buildAnnotatedString {
             withCountries?.let { append(it.basic) }
-            ratings.forEach { r ->
-                append("  •  ")
-                withStyle(SpanStyle(color = Color(0xFFF5C518), fontWeight = FontWeight.Bold)) { append(r.short) }
-                append(" " + "%.1f".format(r.value).replace('.', ','))
-            }
-            details?.communityRating?.let { append(it) }
-            details?.criticRating?.let { append(it) }
+            // Each rating with its icon before the number: FilmAffinity, IMDb, Rotten Tomatoes
+            appendPlusRatings(ratings.firstOrNull { it.short == "FA" }?.value, communityRating, criticRating)
             if (timeRemaining != null) {
                 append(
-                    "  •  Termina a las " +
+                    "  •  Termina\u00A0a\u00A0las\u00A0" +
                         java.time.LocalTime
                             .now()
                             .plusSeconds(timeRemaining.inWholeSeconds)
@@ -185,10 +185,11 @@ fun GenresAndThemes(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = modifier,
         )
+    }
+    if (extras.onlyOriginal) {
+        com.github.damontecres.wholphin.ui.main.PlusOnlyOriginalBadge(modifier)
     }
 }
 
@@ -221,8 +222,6 @@ fun CrewLines(
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }

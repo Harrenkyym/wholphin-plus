@@ -723,6 +723,8 @@ fun SeriesDetailsHeader(
             QuickDetailsWithExtraRatings(
                 itemId = series.id,
                 details = series.ui.quickDetails,
+                communityRating = series.data.communityRating,
+                criticRating = series.data.criticRating,
                 timeRemaining = null,
                 modifier = Modifier.padding(start = HeaderUtils.startPadding),
             )

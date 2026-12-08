@@ -67,6 +67,8 @@ fun MovieDetailsHeader(
             QuickDetailsWithExtraRatings(
                 itemId = movie.id,
                 details = movie.ui.quickDetails,
+                communityRating = movie.data.communityRating,
+                criticRating = movie.data.criticRating,
                 timeRemaining = movie.timeRemainingOrRuntime,
                 modifier = Modifier.padding(start = HeaderUtils.startPadding),
             )
