@@ -1,9 +1,5 @@
 package com.github.damontecres.wholphin.ui.main
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -129,15 +125,10 @@ fun HeroRow(
                 .onFocusChanged { focused = it.hasFocus }
                 .padding(start = 48.dp, end = 48.dp, bottom = 8.dp),
     ) {
-        AnimatedContent(
-            targetState = index,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "hero",
-            contentAlignment = Alignment.BottomStart,
-            modifier = Modifier.weight(1f),
-        ) { i ->
-            val shown = items.getOrNull(i)
-            HeroInfo(item = shown, slide = shown?.let { slides[key(it.id)] }, fallbackLabel = title)
+        // No cross-fade of the texts: on low-end TVs composing two slides at once stutters; the page
+        // backdrop already fades between items.
+        Box(contentAlignment = Alignment.BottomStart, modifier = Modifier.weight(1f)) {
+            HeroInfo(item = item, slide = item?.let { slides[key(it.id)] }, fallbackLabel = title)
         }
         Spacer(Modifier.height(12.dp))
         Row(
