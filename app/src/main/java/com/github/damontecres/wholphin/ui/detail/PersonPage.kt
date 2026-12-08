@@ -367,6 +367,7 @@ fun PersonPage(
                 birthPlace = person.data.productionLocations?.firstOrNull(),
                 favorite = person.favorite,
                 roleRows = state.roleRows,
+                personId = person.id,
                 episodes = state.episodes,
                 onClickItem = { index, item ->
                     viewModel.navigationManager.navigateTo(item.destination())
@@ -428,6 +429,7 @@ fun PersonPageContent(
     onClickViewMoreDiscover: () -> Unit,
     enableViewMoreDiscover: Boolean,
     modifier: Modifier = Modifier,
+    personId: UUID? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val headerFocusRequester = remember { FocusRequester() }
@@ -469,6 +471,10 @@ fun PersonPageContent(
                             focusedOnHeader = it.hasFocus
                         },
             )
+        }
+        // Awards and nominations (from a server plugin), before the filmography
+        personId?.let { id ->
+            item { PersonAwards(personId = id, modifier = Modifier.fillMaxWidth()) }
         }
         itemsIndexed(roleRows) { i, role ->
             val rowState = RowLoadingState.Success(role.items)
