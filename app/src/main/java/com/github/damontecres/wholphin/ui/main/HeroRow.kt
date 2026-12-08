@@ -60,6 +60,7 @@ import com.github.damontecres.wholphin.ui.components.TitleOrLogo
 import com.github.damontecres.wholphin.ui.playback.isPlayKeyUp
 import com.github.damontecres.wholphin.ui.playback.playable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Time each item stays on screen before the hero moves to the next one (same as the web). */
 const val HERO_ROTATE_MILLIS = 10_000L
@@ -134,6 +135,29 @@ fun HeroRow(
 
     val item = items.getOrNull(index)
     val leftArrow = remember { FocusRequester() }
+    // The arrows can only be reached by pressing up from the buttons (left from Play goes to the
+    // side menu, as everywhere else)
+    var arrowMode by remember { mutableStateOf(false) }
+    var leftFocused by remember { mutableStateOf(false) }
+    var rightFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(leftFocused, rightFocused) { if (!leftFocused && !rightFocused) arrowMode = false }
+    val arrowScope = androidx.compose.runtime.rememberCoroutineScope()
+    val upToArrow: (FocusRequester) -> Modifier = { target ->
+        Modifier.onPreviewKeyEvent { e ->
+            if (count > 1 && e.key == Key.DirectionUp) {
+                if (e.type == KeyEventType.KeyDown) {
+                    arrowMode = true
+                    arrowScope.launch {
+                        androidx.compose.runtime.withFrameNanos { }
+                        runCatching { target.requestFocus() }
+                    }
+                }
+                true
+            } else {
+                false
+            }
+        }
+    }
     val rightArrow = remember { FocusRequester() }
     Box(modifier = modifier.height(HERO_HEIGHT).onFocusChanged { focused = it.hasFocus }) {
     if (count > 1) {
@@ -147,8 +171,10 @@ fun HeroRow(
                 Modifier
                     .align(Alignment.CenterStart)
                     .focusRequester(leftArrow)
+                    .onFocusChanged { leftFocused = it.isFocused }
                     .focusProperties {
                         right = rightArrow
+                        canFocus = arrowMode
                         down = focusRequester
                     },
         )
@@ -160,8 +186,10 @@ fun HeroRow(
                 Modifier
                     .align(Alignment.CenterEnd)
                     .focusRequester(rightArrow)
+                    .onFocusChanged { rightFocused = it.isFocused }
                     .focusProperties {
                         left = leftArrow
+                        canFocus = arrowMode
                         down = focusRequester
                     },
         )
@@ -192,7 +220,7 @@ fun HeroRow(
                 modifier =
                     Modifier
                         .focusRequester(focusRequester)
-                        .focusProperties { if (count > 1) up = leftArrow }
+                        .then(upToArrow(leftArrow))
                         .onKeyEvent { e -> playKey(e, item, index, onPlayIndex) },
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)
@@ -206,7 +234,7 @@ fun HeroRow(
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                 modifier =
                     Modifier
-                        .focusProperties { if (count > 1) up = rightArrow }
+                        .then(upToArrow(rightArrow))
                         .onKeyEvent { e -> playKey(e, item, index, onPlayIndex) },
             ) {
                 Icon(Icons.Default.Info, contentDescription = null)
@@ -218,7 +246,7 @@ fun HeroRow(
                 onClick = { whatToWatch = true },
                 colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.18f)),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                modifier = Modifier.focusProperties { if (count > 1) up = rightArrow },
+                modifier = upToArrow(rightArrow),
             ) {
                 Text("¿Qué vemos?")
             }

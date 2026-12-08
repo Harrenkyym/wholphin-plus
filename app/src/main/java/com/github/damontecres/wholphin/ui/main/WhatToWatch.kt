@@ -137,18 +137,9 @@ fun WhatToWatchDialog(
                         }
                     }
                 }
-                Question("¿Con quién?", WITH, company, { company = it }, Modifier.focusRequester(first))
-                Question("¿Cuánto tiempo?", TIME, time, { time = it })
-                Question("¿Qué te apetece?", MOOD, mood, { mood = it })
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(enabled = !busy, onClick = {
-                        busy = true
-                        scope.launch {
-                            results = propose(context, listOf("con" to company, "tiempo" to time, "apetece" to mood), 3)
-                            busy = false
-                        }
-                    }) { Text(if (busy) "Buscando…" else "Ver propuestas") }
-                    Button(enabled = !busy, onClick = {
+                // "Sorpréndeme" first: one at random, no questions
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Button(enabled = !busy, modifier = Modifier.focusRequester(first), onClick = {
                         busy = true
                         scope.launch {
                             val one = propose(context, listOf("sorpresa" to "1"), 1).firstOrNull()
@@ -161,6 +152,21 @@ fun WhatToWatchDialog(
                             }
                         }
                     }) { Text("Sorpréndeme") }
+                    Text("Una al azar, con nota de 7 o más", style = MaterialTheme.typography.bodyMedium)
+                }
+                Text("O dime qué te apetece:", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                Question("¿Con quién?", WITH, company, { company = it })
+                Question("¿Cuánto tiempo?", TIME, time, { time = it })
+                Question("¿Qué te apetece?", MOOD, mood, { mood = it })
+                // The result of the answers
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(enabled = !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            results = propose(context, listOf("con" to company, "tiempo" to time, "apetece" to mood), 3)
+                            busy = false
+                        }
+                    }) { Text(if (busy) "Buscando…" else "Ver 3 propuestas con esto") }
                 }
                 results?.let { list ->
                     if (list.isEmpty()) {
@@ -175,6 +181,8 @@ fun WhatToWatchDialog(
                                         onOpen(item)
                                     },
                                     onLongClick = {},
+                                    imageContentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    fillWidth = 300,
                                     modifier = Modifier.width(150.dp),
                                 )
                             }
