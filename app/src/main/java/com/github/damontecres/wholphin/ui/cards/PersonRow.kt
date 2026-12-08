@@ -36,6 +36,24 @@ fun PersonRow(
     @StringRes title: Int = R.string.people_title,
     onLongClick: ((Int, Person) -> Unit)? = null,
 ) {
+    // Wholphin+: "Reparto" (who acts) and "Equipo técnico" (direction, writing, production, music,
+    // cinematography, editing...) as two rows, when there are both
+    val cast =
+        people.filter {
+            it.type == org.jellyfin.sdk.model.api.PersonKind.ACTOR ||
+                it.type == org.jellyfin.sdk.model.api.PersonKind.GUEST_STAR
+        }
+    val crew = people.filter { it !in cast }
+    if (title == R.string.people_title && cast.isNotEmpty() && crew.isNotEmpty()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = modifier,
+        ) {
+            PersonRowSection("Reparto", cast, people, onClick, onLongClick)
+            PersonRowSection("Equipo técnico", crew, people, onClick, onLongClick)
+        }
+        return
+    }
     val firstFocus = remember { FocusRequester() }
     var position by rememberInt()
     Column(
@@ -75,6 +93,53 @@ fun PersonRow(
                             .animateItem(),
                 )
             }
+        }
+    }
+}
+
+/** One titled row of people; indexes given back are those of [all] */
+@Composable
+private fun PersonRowSection(
+    title: String,
+    people: List<Person>,
+    all: List<Person>,
+    onClick: (Person) -> Unit,
+    onLongClick: ((Int, Person) -> Unit)?,
+) {
+    val firstFocus = remember { FocusRequester() }
+    var position by rememberInt()
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(start = 8.dp),
+    )
+    LazyRow(
+        state = rememberLazyListState(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .focusRestorer(firstFocus),
+    ) {
+        itemsIndexed(people) { index, person ->
+            PersonCard(
+                person = person,
+                onClick = {
+                    position = index
+                    onClick.invoke(person)
+                },
+                onLongClick = {
+                    position = index
+                    onLongClick?.invoke(all.indexOf(person), person)
+                },
+                modifier =
+                    Modifier
+                        .width(personRowCardWidth)
+                        .ifElse(index == position, Modifier.focusRequester(firstFocus))
+                        .animateItem(),
+            )
         }
     }
 }
