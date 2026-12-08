@@ -149,7 +149,7 @@ class ThemeViewModel
                             nameOverride = listOfNotNull(theme.card.name, libraryName).joinToString(" "),
                             filter = GetItemsFilter(ids = theme.ids, includeItemTypes = listOf(itemType)),
                             useSavedLibraryDisplayInfo = true,
-                            libraryDisplayInfoIdOverride = "${libraryId.toServerString()}_genres",
+                            libraryDisplayInfoIdOverride = "${libraryId.toServerString()}_themes",
                         ),
                     recursive = true,
                     collectionType = collectionType,
