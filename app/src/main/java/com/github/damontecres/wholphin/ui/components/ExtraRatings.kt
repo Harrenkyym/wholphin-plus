@@ -19,7 +19,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.services.ExtraRating
-import com.github.damontecres.wholphin.services.ServerPluginApi
+import com.github.damontecres.wholphin.services.ExtraRatingsApi
 import com.github.damontecres.wholphin.ui.launchIO
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -33,7 +33,7 @@ import java.util.UUID
 class ExtraRatingsViewModel
     @AssistedInject
     constructor(
-        private val serverPluginApi: ServerPluginApi,
+        private val extraRatingsApi: ExtraRatingsApi,
         @Assisted private val itemId: UUID,
     ) : ViewModel() {
         @AssistedFactory
@@ -46,7 +46,7 @@ class ExtraRatingsViewModel
 
         init {
             viewModelScope.launchIO {
-                _ratings.value = runCatching { serverPluginApi.fetchExtraRatings(itemId) }.getOrDefault(emptyList())
+                _ratings.value = runCatching { extraRatingsApi.fetchExtraRatings(itemId) }.getOrDefault(emptyList())
             }
         }
     }
