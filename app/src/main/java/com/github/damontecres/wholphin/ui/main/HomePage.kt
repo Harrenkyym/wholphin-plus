@@ -358,6 +358,15 @@ fun HomePageContent(
             // A hero row shows its own info over the backdrop: no page header while it has focus
             val heroFocused =
                 (homeRows.getOrNull(position.row) as? HomeRowLoadingState.Success)?.viewOptions?.hero == true
+            // Leaving the hero downwards: the header comes back and the focused row goes right under
+            // it, like the original home page (the hero doesn't stay half on screen)
+            var wasHero by remember { mutableStateOf(false) }
+            LaunchedEffect(heroFocused) {
+                if (wasHero && !heroFocused && currentPosition.row >= 0) {
+                    listState.scrollToItem(currentPosition.row)
+                }
+                wasHero = heroFocused
+            }
             if (!heroFocused) {
                 headerComposable.invoke(focusedItem)
             }

@@ -359,6 +359,13 @@ data class HeroSlide(
     val highlight: String? = null,
     val phrase: String? = null,
     val faRating: Double? = null,
+    val genres: List<String> = emptyList(),
+    val themes: List<String> = emptyList(),
+    /** With their flag in front ("🇺🇸 Estados Unidos") */
+    val countries: List<String> = emptyList(),
+    val directors: List<String> = emptyList(),
+    /** The main actors, names only */
+    val cast: List<String> = emptyList(),
 )
 
 /**
