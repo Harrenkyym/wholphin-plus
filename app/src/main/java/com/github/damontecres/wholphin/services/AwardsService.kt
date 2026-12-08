@@ -125,4 +125,6 @@ data class NominatedItem(
 data class NominatedCategory(
     @SerialName("Categoria") val category: String,
     @SerialName("Ganadora") val won: Boolean = false,
+    /** Who, in a performance category ("Mikey Madison") */
+    @SerialName("Interpretes") val performers: List<String> = emptyList(),
 )

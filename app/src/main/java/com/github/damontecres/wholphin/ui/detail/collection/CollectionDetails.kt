@@ -341,19 +341,38 @@ fun CollectionDetailsContent(
                     itemsContentHasFocus = false
                 }
             }
-            CollectionDetailsHeader(
-                collection = state.collection!!,
-                showLogo = preferences.appPreferences.interfacePreferences.showLogos,
-                logoImageUrl = state.logoImageUrl,
-                overviewOnClick = overviewOnClick,
-                bringIntoViewRequester = bringIntoViewRequester,
-                modifier =
-                    Modifier
-                        .padding(
-                            top = HeaderUtils.topPadding,
-                            bottom = HeaderUtils.bottomPadding,
-                        ).height(HeaderUtils.height),
-            )
+            val filmOnFocus =
+                focusedItem?.takeIf {
+                    itemsContentHasFocus && it.id != state.collection?.id &&
+                        (it.type == org.jellyfin.sdk.model.api.BaseItemKind.MOVIE || it.type == org.jellyfin.sdk.model.api.BaseItemKind.SERIES)
+                }
+            if (filmOnFocus != null) {
+                com.github.damontecres.wholphin.ui.main.HomePageHeader(
+                    item = filmOnFocus,
+                    showLogo = preferences.appPreferences.interfacePreferences.showLogos,
+                    modifier =
+                        Modifier
+                            .padding(
+                                start = HeaderUtils.startPadding,
+                                top = HeaderUtils.topPadding,
+                                bottom = 8.dp,
+                            ).height(HeaderUtils.height),
+                )
+            } else {
+                CollectionDetailsHeader(
+                    collection = state.collection!!,
+                    showLogo = preferences.appPreferences.interfacePreferences.showLogos,
+                    logoImageUrl = state.logoImageUrl,
+                    overviewOnClick = overviewOnClick,
+                    bringIntoViewRequester = bringIntoViewRequester,
+                    modifier =
+                        Modifier
+                            .padding(
+                                top = HeaderUtils.topPadding,
+                                bottom = HeaderUtils.bottomPadding,
+                            ).height(HeaderUtils.height),
+                )
+            }
             if (!itemsContentHasFocus) {
                 CollectionButtons(
                     state = state,
@@ -412,7 +431,14 @@ fun CollectionDetailsContent(
                         } else {
                             state.items
                         }
-                    val shownState = state.copy(items = if (shown == null) allItems else allItems.filter { it != null && it.id in shown })
+                    val shownState =
+                        state.copy(
+                            items = if (shown == null) allItems else allItems.filter { it != null && it.id in shown },
+                            viewOptions =
+                                state.viewOptions.copy(
+                                    cardViewOptions = state.viewOptions.cardViewOptions.copy(columns = 7),
+                                ),
+                        )
                     CollectionMixedGrid(
                         preferences = preferences,
                         state = shownState,

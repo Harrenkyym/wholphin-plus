@@ -157,7 +157,7 @@ fun <T : CardGridItem> CardGrid(
     }
 
     val useBackToJump = true // uiConfig.preferences.interfacePreferences.scrollTopOnBack
-    val showFooter = true // uiConfig.preferences.interfacePreferences.showPositionFooter
+    val showFooter = false // Wholphin+: no "1 / 20" counter
     val useJumpRemoteButtons = true // uiConfig.preferences.interfacePreferences.pageWithRemoteButtons
     val jump2 =
         remember {

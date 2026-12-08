@@ -164,9 +164,13 @@ fun NominationsText(
                     if (c.won) {
                         withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFD4AF37), fontWeight = FontWeight.Bold)) {
                             append("★ " + c.category)
+                            if (c.performers.isNotEmpty()) append(" (" + c.performers.joinToString(", ") + ")")
                         }
                     } else {
-                        withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF9E9E9E))) { append(c.category) }
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF9E9E9E))) {
+                            append(c.category)
+                            if (c.performers.isNotEmpty()) append(" (" + c.performers.joinToString(", ") + ")")
+                        }
                     }
                 }
             },
