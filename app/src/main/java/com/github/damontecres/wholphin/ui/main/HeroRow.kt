@@ -279,7 +279,7 @@ private fun HeroInfo(
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
-        modifier = Modifier.fillMaxWidth(0.58f),
+        modifier = Modifier.fillMaxWidth(0.7f),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
