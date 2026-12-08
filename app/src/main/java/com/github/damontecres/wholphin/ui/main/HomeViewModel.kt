@@ -166,8 +166,13 @@ class HomeViewModel
                 val state = state.value
 
                 // Refreshing if a load has already occurred and the rows haven't significantly changed
-                val refresh =
+                val refreshing =
                     state.loadingState == LoadingState.Success && state.settings == settings
+                // Wholphin+: on opening, the home page saved last time is painted at once and
+                // then refreshed row by row in the background (as a refresh does)
+                val cachedRows =
+                    if (refreshing) null else PlusHomeCache.load(context, userDto.id, settings)
+                val refresh = refreshing || cachedRows != null
                 Timber.v(
                     "refresh=%s, state.loadingState=%s, %s rows",
                     refresh,
@@ -180,8 +185,10 @@ class HomeViewModel
                         refreshState = LoadingState.Loading,
                         settings = settings,
                         homeRows =
-                            if (refresh) {
+                            if (refreshing) {
                                 it.homeRows
+                            } else if (cachedRows != null) {
+                                cachedRows
                             } else {
                                 List(settings.rows.size) {
                                     HomeRowLoadingState.Pending(EmptyStringProvider)
@@ -284,6 +291,7 @@ class HomeViewModel
                     }
                 }
                 Timber.d("Home page load complete")
+                PlusHomeCache.save(context, userDto.id, settings, this.state.value.homeRows)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
