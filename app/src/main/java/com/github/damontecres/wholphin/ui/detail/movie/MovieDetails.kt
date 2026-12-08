@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail.movie
 
+import com.github.damontecres.wholphin.ui.detail.AwardsSection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -406,6 +407,10 @@ fun MovieDetailsContent(
                                 .focusRequester(focusRequesters[PEOPLE_ROW]),
                     )
                 }
+            }
+            // Awards and nominations (from a server plugin), after the cast
+            item {
+                AwardsSection(itemId = movie.id, modifier = Modifier.fillMaxWidth())
             }
             state.chapters.letNotEmpty { chapters ->
                 item {

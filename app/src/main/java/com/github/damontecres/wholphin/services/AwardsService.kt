@@ -1,0 +1,82 @@
+package com.github.damontecres.wholphin.services
+
+import com.github.damontecres.wholphin.services.hilt.AuthOkHttpClient
+import com.github.damontecres.wholphin.util.WholphinDispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.decodeFromStream
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.jellyfin.sdk.api.client.ApiClient
+import timber.log.Timber
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Reads the awards of an item from a server plugin that offers them at `/Premios/...` (the
+ * "Premios" plugin): one entry per award, edition and category, with whether it won and links to
+ * the matching collections. If the server has no such plugin, every call returns null.
+ */
+@Singleton
+class AwardsService
+    @Inject
+    constructor(
+        @param:AuthOkHttpClient private val okHttpClient: OkHttpClient,
+        private val api: ApiClient,
+    ) {
+        private val json get() = HomeSettingsService.jsonParser
+
+        @Volatile
+        private var config: AwardsConfig? = null
+
+        private fun url(path: String): String? = api.baseUrl?.let { it.trimEnd('/') + "/Premios/" + path }
+
+        @OptIn(ExperimentalSerializationApi::class)
+        private suspend inline fun <reified T> get(path: String): T? =
+            withContext(WholphinDispatchers.IO) {
+                val url = url(path) ?: return@withContext null
+                try {
+                    okHttpClient.newCall(Request(url.toHttpUrl())).execute().use { res ->
+                        if (res.isSuccessful) json.decodeFromStream<T>(res.body.byteStream()) else null
+                    }
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Awards plugin: %s", path)
+                    null
+                }
+            }
+
+        suspend fun config(): AwardsConfig? = config ?: get<AwardsConfig>("Config")?.also { config = it }
+
+        suspend fun itemAwards(itemId: UUID): ItemAwards? = get("Items/" + itemId.toString().replace("-", ""))
+    }
+
+@Serializable
+data class AwardsConfig(
+    @SerialName("MostrarBloqueFicha") val showOnDetails: Boolean = true,
+    @SerialName("TituloBloque") val title: String = "Awards",
+    @SerialName("MostrarBanda") val showWinnerBand: Boolean = true,
+    @SerialName("TextoBanda") val winnerBandText: String = "WINNER",
+)
+
+@Serializable
+data class ItemAwards(
+    @SerialName("ItemId") val itemId: String,
+    @SerialName("Premios") val awards: List<Award> = emptyList(),
+    @SerialName("EsCategoria") val isCategory: Boolean = false,
+    @SerialName("Ganadoras") val winners: List<String> = emptyList(),
+)
+
+@Serializable
+data class Award(
+    @SerialName("Nombre") val name: String,
+    @SerialName("Edicion") val edition: String = "",
+    @SerialName("Categoria") val category: String = "",
+    @SerialName("Ganadora") val won: Boolean = false,
+    @SerialName("ColeccionId") val collectionId: String? = null,
+    @SerialName("EdicionId") val editionId: String? = null,
+    @SerialName("PremioId") val awardId: String? = null,
+)
