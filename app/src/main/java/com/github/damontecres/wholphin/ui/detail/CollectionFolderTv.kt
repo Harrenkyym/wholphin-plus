@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail
 
+import com.github.damontecres.wholphin.ui.components.TagCardGrid
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +55,7 @@ fun CollectionFolderTv(
                 TabDetails(R.string.library),
                 TabDetails(R.string.genres),
                 TabDetails(R.string.studios),
+                TabDetails(R.string.themes),
             )
         }
     val onClickItem =
@@ -135,6 +137,19 @@ fun CollectionFolderTv(
                 StudioCardGrid(
                     itemId = destination.itemId,
                     includeItemTypes = listOf(BaseItemKind.SERIES),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .focusRequester(tabDetails.contentFocusRequester),
+                )
+            }
+
+            // Themes (plain tags)
+            4 -> {
+                TagCardGrid(
+                    itemId = destination.itemId,
+                    includeItemTypes = listOf(BaseItemKind.SERIES),
+                    collectionType = CollectionType.TVSHOWS,
                     modifier =
                         Modifier
                             .fillMaxSize()

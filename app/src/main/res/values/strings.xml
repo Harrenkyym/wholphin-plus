@@ -1053,4 +1053,5 @@
         <item quantity="one">%1$d Filter</item>
         <item quantity="other">%1$d Filters</item>
     </plurals>
+    <string name="themes">Themes</string>
 </resources>

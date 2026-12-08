@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail
 
+import com.github.damontecres.wholphin.ui.components.TagCardGrid
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ fun CollectionFolderMovie(
                 TabDetails(R.string.library),
                 TabDetails(R.string.collections),
                 TabDetails(R.string.genres),
+                TabDetails(R.string.themes),
             )
         }
 
@@ -136,6 +138,19 @@ fun CollectionFolderMovie(
             // Genres
             3 -> {
                 GenreCardGrid(
+                    itemId = destination.itemId,
+                    includeItemTypes = listOf(BaseItemKind.MOVIE),
+                    collectionType = CollectionType.MOVIES,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .focusRequester(tabDetails.contentFocusRequester),
+                )
+            }
+
+            // Themes (plain tags)
+            4 -> {
+                TagCardGrid(
                     itemId = destination.itemId,
                     includeItemTypes = listOf(BaseItemKind.MOVIE),
                     collectionType = CollectionType.MOVIES,
