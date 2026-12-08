@@ -419,23 +419,31 @@ fun CollectionDetailsContent(
             // Wholphin+: an award edition ("Óscar 2025") always shows as a grid, with the winner
             // band and each title's categories, and a bar to see one category
             val awardWinners = state.collection?.let { rememberCollectionWinners(it.id) }
+            // A category chosen in an earlier version was saved as a filter (and then showed
+            // "no results" elsewhere): never keep an ids filter on a collection
+            LaunchedEffect(state.itemFilter.ids) {
+                if (state.itemFilter.ids != null) onFilterChange(state.itemFilter.copy(ids = null))
+            }
+            var awardCategory by remember(state.collection?.id) { mutableStateOf<List<java.util.UUID>?>(null) }
             if (awardWinners != null && awardWinners.isEdition) {
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
                     AwardCategoryBar(
                         winners = awardWinners,
-                        selectedIds = state.itemFilter.ids,
-                        onSelect = { ids -> onFilterChange(state.itemFilter.copy(ids = ids)) },
+                        selectedIds = awardCategory,
+                        onSelect = { ids -> awardCategory = ids },
                     )
+                    val shown = awardCategory?.toSet()
+                    val shownState = if (shown == null) state else state.copy(items = state.items.filter { it != null && it.id in shown })
                     CollectionMixedGrid(
                         preferences = preferences,
-                        state = state,
+                        state = shownState,
                         onClickItem = onClickItem,
                         onLongClickItem = onLongClickItem,
                         onClickPlay = onClickPlay,
                         letterPosition = letterPosition,
                         modifier = Modifier.fillMaxSize(),
                         onFocusPosition = {
-                            focusedItem = state.items.getOrNull(it.column)
+                            focusedItem = shownState.items.getOrNull(it.column)
                         },
                     )
                 }
