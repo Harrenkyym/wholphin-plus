@@ -56,7 +56,6 @@ fun CollectionFolderTv(
                 TabDetails(R.string.genres),
                 TabDetails(R.string.studios),
                 TabDetails(R.string.themes),
-                TabDetails(R.string.filter_tab),
             )
         }
     val onClickItem =
@@ -92,32 +91,37 @@ fun CollectionFolderTv(
 
             // Library
             1 -> {
-                CollectionFolderView(
-                    preferences = preferences,
-                    itemId = destination.itemId,
-                    initialFilter =
-                        CollectionFolderFilter(
-                            filter =
-                                GetItemsFilter(
-                                    includeItemTypes = listOf(BaseItemKind.SERIES),
-                                ),
-                        ),
-                    showTitle = false,
-                    recursive = true,
-                    sortOptions = SeriesSortOptions,
-                    filterOptions = DefaultTvFilterOptions,
-                    defaultViewOptions = ViewOptionsPoster,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .focusRequester(tabDetails.contentFocusRequester),
-                    positionCallback = { columns, position ->
-                        showHeader = position < columns
-                    },
-                    onClickItem = onClickItem,
-                    playEnabled = false,
-                    focusRequesterOnEmpty = tabDetails.tabFocusRequester,
-                )
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.github.damontecres.wholphin.ui.components.LocalPlusFilter provides
+                        com.github.damontecres.wholphin.ui.components.PlusFilterTarget(destination.itemId, BaseItemKind.SERIES, CollectionType.TVSHOWS),
+                ) {
+                    CollectionFolderView(
+                        preferences = preferences,
+                        itemId = destination.itemId,
+                        initialFilter =
+                            CollectionFolderFilter(
+                                filter =
+                                    GetItemsFilter(
+                                        includeItemTypes = listOf(BaseItemKind.SERIES),
+                                    ),
+                            ),
+                        showTitle = false,
+                        recursive = true,
+                        sortOptions = SeriesSortOptions,
+                        filterOptions = DefaultTvFilterOptions,
+                        defaultViewOptions = ViewOptionsPoster,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .focusRequester(tabDetails.contentFocusRequester),
+                        positionCallback = { columns, position ->
+                            showHeader = position < columns
+                        },
+                        onClickItem = onClickItem,
+                        playEnabled = false,
+                        focusRequesterOnEmpty = tabDetails.tabFocusRequester,
+                    )
+                }
             }
 
             // Genres
@@ -150,19 +154,6 @@ fun CollectionFolderTv(
                 ThemeCardGrid(
                     libraryId = destination.itemId,
                     libraryName = null,
-                    itemType = BaseItemKind.SERIES,
-                    collectionType = CollectionType.TVSHOWS,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .focusRequester(tabDetails.contentFocusRequester),
-                )
-            }
-
-            // Advanced filter (duration, genre, theme, years, country, awards), searched by the server
-            5 -> {
-                com.github.damontecres.wholphin.ui.components.FilterTab(
-                    libraryId = destination.itemId,
                     itemType = BaseItemKind.SERIES,
                     collectionType = CollectionType.TVSHOWS,
                     modifier =

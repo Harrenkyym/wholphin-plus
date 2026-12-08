@@ -435,7 +435,7 @@ class CollectionFolderViewModel
                         ApiRequestPager(
                             api,
                             request,
-                            GetItemsRequestHandler,
+                            if (com.github.damontecres.wholphin.util.PlusIdLists.isTicket(request.ids)) com.github.damontecres.wholphin.util.PlusIdsRequestHandler else GetItemsRequestHandler,
                             viewModelScope,
                             useSeriesForPrimary = useSeriesForPrimary,
                         )

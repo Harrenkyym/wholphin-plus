@@ -147,7 +147,7 @@ class ThemeViewModel
                     filter =
                         CollectionFolderFilter(
                             nameOverride = listOfNotNull(theme.card.name, libraryName).joinToString(" "),
-                            filter = GetItemsFilter(ids = theme.ids, includeItemTypes = listOf(itemType)),
+                            filter = GetItemsFilter(ids = com.github.damontecres.wholphin.util.PlusIdLists.idsForFilter(theme.ids), includeItemTypes = listOf(itemType)),
                             useSavedLibraryDisplayInfo = true,
                             libraryDisplayInfoIdOverride = "${libraryId.toServerString()}_theme_${theme.card.id}",
                         ),

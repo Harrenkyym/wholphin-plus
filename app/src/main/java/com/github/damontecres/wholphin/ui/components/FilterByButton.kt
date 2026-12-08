@@ -88,13 +88,32 @@ fun FilterByButton(
     var dropDown by remember { mutableStateOf(false) }
     var nestedDropDown by remember { mutableStateOf<ItemFilterBy<*>?>(null) }
     val filterCount = remember(current, filterOptions) { current.countFilters(filterOptions) }
+    // Wholphin+: in a library's grid the button opens the advanced filter (duration, theme, years,
+    // country, awards, rating...), which also leads to these filters
+    val plusTarget = com.github.damontecres.wholphin.ui.components.LocalPlusFilter.current
+    var plusDialog by remember { mutableStateOf(false) }
+    if (plusDialog && plusTarget != null) {
+        com.github.damontecres.wholphin.ui.components.PlusFilterDialog(
+            target = plusTarget,
+            onDismiss = { plusDialog = false },
+            onNativeFilters = {
+                plusDialog = false
+                onShow?.invoke(true)
+                dropDown = true
+            },
+        )
+    }
 
     Box(modifier = modifier) {
         ExpandableFilterButton(
             filterCount = filterCount,
             onClick = {
-                onShow?.invoke(true)
-                dropDown = true
+                if (plusTarget != null) {
+                    plusDialog = true
+                } else {
+                    onShow?.invoke(true)
+                    dropDown = true
+                }
             },
             modifier = Modifier,
         )

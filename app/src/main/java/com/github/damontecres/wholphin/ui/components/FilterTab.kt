@@ -17,6 +17,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -81,7 +83,26 @@ data class FilterOptions(
     val pais: List<FilterOption> = emptyList(),
     val premio: List<FilterOption> = emptyList(),
     val anios: List<Int> = emptyList(),
+    val notas: List<RatingSource> = emptyList(),
 )
+
+/** A rating source (FilmAffinity, IMDb, Rotten Tomatoes) and the minimums offered for it */
+@Serializable
+data class RatingSource(
+    val valor: String,
+    val nombre: String = valor,
+    val n: Int = 0,
+    val umbrales: List<Double> = emptyList(),
+)
+
+/** Library whose filter button opens this filter (given by the library's "Library" tab) */
+data class PlusFilterTarget(
+    val libraryId: UUID,
+    val itemType: BaseItemKind,
+    val collectionType: CollectionType,
+)
+
+val LocalPlusFilter = androidx.compose.runtime.compositionLocalOf<PlusFilterTarget?> { null }
 
 @Serializable
 data class FilterResult(
@@ -105,6 +126,8 @@ data class FilterState(
     val awarded: String = "",
     val from: Int? = null,
     val to: Int? = null,
+    val ratingSource: String = "fa",
+    val ratingMin: Double? = null,
     val total: Int? = null,
     val error: Boolean = false,
 )
@@ -169,6 +192,10 @@ class FilterTabViewModel
                 if (s.awarded.isNotEmpty()) add("premiada" to s.awarded)
                 s.from?.let { add("desde" to it.toString()) }
                 s.to?.let { add("hasta" to it.toString()) }
+                s.ratingMin?.let {
+                    add("nota_fuente" to s.ratingSource)
+                    add("nota_min" to it.toString())
+                }
             }
         }
 
@@ -215,24 +242,50 @@ class FilterTabViewModel
             recount()
         }
 
+        fun setRatingSource(source: String) {
+            _state.update { it.copy(ratingSource = source, ratingMin = null) }
+            recount()
+        }
+
+        fun setRatingMin(min: Double?) {
+            _state.update { it.copy(ratingMin = min) }
+            recount()
+        }
+
+        val hasSelection: Boolean
+            get() =
+                _state.value.let { s ->
+                    s.selected.values.any { it.isNotEmpty() } || s.awarded.isNotEmpty() || s.from != null || s.to != null || s.ratingMin != null
+                }
+
         fun clear() {
             _state.update { FilterState(options = it.options) }
             recount()
         }
 
         /** Shows the results like a genre: the library's own grid with only those titles */
-        fun showResults(collectionType: CollectionType) {
+        fun showResults(
+            collectionType: CollectionType,
+            onShown: () -> Unit,
+        ) {
+            if (!hasSelection) {
+                onShown()
+                return
+            }
             viewModelScope.launch {
                 val r = get<FilterResult>("filter", params()) ?: return@launch
-                val ids = r.ids.mapNotNull { it.toUUIDOrNull() }.take(300)
-                if (ids.isEmpty()) return@launch
+                val all = r.ids.mapNotNull { it.toUUIDOrNull() }
+                if (all.isEmpty()) return@launch
+                // Long lists go by ticket, a page at a time (see PlusIdLists)
+                val ids = com.github.damontecres.wholphin.util.PlusIdLists.idsForFilter(all)
+                onShown()
                 navigationManager.navigateTo(
                     Destination.FilteredCollection(
                         itemId = libraryId,
                         parentType = BaseItemKind.GENRE,
                         filter =
                             CollectionFolderFilter(
-                                nameOverride = "Filtro (${r.total})",
+                                nameOverride = "Filtro: ${r.total} ${if (r.total == 1) "título" else "títulos"}",
                                 filter = GetItemsFilter(ids = ids, includeItemTypes = listOf(itemType)),
                                 useSavedLibraryDisplayInfo = true,
                                 libraryDisplayInfoIdOverride = "${libraryId.toServerString()}_filter",
@@ -256,6 +309,8 @@ fun FilterTab(
     itemType: BaseItemKind,
     collectionType: CollectionType,
     modifier: Modifier = Modifier,
+    onNativeFilters: (() -> Unit)? = null,
+    onShown: () -> Unit = {},
     viewModel: FilterTabViewModel =
         hiltViewModel<FilterTabViewModel, FilterTabViewModel.Factory>(
             key = "filter_$libraryId",
@@ -275,10 +330,18 @@ fun FilterTab(
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { viewModel.showResults(collectionType) }) {
+                val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+                Button(
+                    onClick = { viewModel.showResults(collectionType, onShown) },
+                    modifier = Modifier.focusRequester(first),
+                ) {
                     Text(state.total?.let { "Ver $it ${if (it == 1) "título" else "títulos"}" } ?: "Ver resultados")
                 }
                 Button(onClick = viewModel::clear) { Text("Limpiar") }
+                if (onNativeFilters != null) {
+                    Button(onClick = onNativeFilters) { Text("Vistas, favoritas y más…") }
+                }
             }
         }
         FILTER_GROUPS.forEach { (key, title) ->
@@ -316,6 +379,76 @@ fun FilterTab(
                         }
                     }
                 }
+            }
+        }
+        if (options.notas.isNotEmpty()) {
+            item(key = "notas") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Puntuación", style = MaterialTheme.typography.titleMedium)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(options.notas, key = { it.valor }) { src ->
+                            FilterChip(
+                                selected = state.ratingSource == src.valor,
+                                onClick = { viewModel.setRatingSource(src.valor) },
+                            ) { Text(src.nombre) }
+                        }
+                    }
+                    val source = options.notas.firstOrNull { it.valor == state.ratingSource }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(selected = state.ratingMin == null, onClick = { viewModel.setRatingMin(null) }) { Text("Cualquiera") }
+                        }
+                        items(source?.umbrales.orEmpty()) { u ->
+                            val label =
+                                if (state.ratingSource == "rt") {
+                                    "${u.toInt()} % o más"
+                                } else {
+                                    (if (u % 1.0 == 0.0) u.toInt().toString() else u.toString().replace('.', ',')) + " o más"
+                                }
+                            FilterChip(selected = state.ratingMin == u, onClick = { viewModel.setRatingMin(u) }) { Text(label) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * What the library's filter button opens on movies and shows: this filter, as a panel over the
+ * library. "Views, favourites and more…" opens Jellyfin's own filters instead.
+ */
+@Composable
+fun PlusFilterDialog(
+    target: PlusFilterTarget,
+    onDismiss: () -> Unit,
+    onNativeFilters: () -> Unit,
+) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .fillMaxWidth(.9f)
+                    .fillMaxHeight(.92f),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            colors = androidx.tv.material3.SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Column {
+                Text(
+                    "Filtrar",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(start = 32.dp, top = 20.dp),
+                )
+                FilterTab(
+                    libraryId = target.libraryId,
+                    itemType = target.itemType,
+                    collectionType = target.collectionType,
+                    onNativeFilters = onNativeFilters,
+                    onShown = onDismiss,
+                )
             }
         }
     }
