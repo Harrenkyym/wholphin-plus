@@ -44,6 +44,7 @@ fun CollectionFolderMovie(
                 TabDetails(R.string.collections),
                 TabDetails(R.string.genres),
                 TabDetails(R.string.themes),
+                TabDetails(R.string.filter_tab),
             )
         }
 
@@ -153,6 +154,19 @@ fun CollectionFolderMovie(
                 ThemeCardGrid(
                     libraryId = destination.itemId,
                     libraryName = null,
+                    itemType = BaseItemKind.MOVIE,
+                    collectionType = CollectionType.MOVIES,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .focusRequester(tabDetails.contentFocusRequester),
+                )
+            }
+
+            // Advanced filter (duration, genre, theme, years, country, awards), searched by the server
+            5 -> {
+                com.github.damontecres.wholphin.ui.components.FilterTab(
+                    libraryId = destination.itemId,
                     itemType = BaseItemKind.MOVIE,
                     collectionType = CollectionType.MOVIES,
                     modifier =

@@ -56,6 +56,7 @@ fun CollectionFolderTv(
                 TabDetails(R.string.genres),
                 TabDetails(R.string.studios),
                 TabDetails(R.string.themes),
+                TabDetails(R.string.filter_tab),
             )
         }
     val onClickItem =
@@ -149,6 +150,19 @@ fun CollectionFolderTv(
                 ThemeCardGrid(
                     libraryId = destination.itemId,
                     libraryName = null,
+                    itemType = BaseItemKind.SERIES,
+                    collectionType = CollectionType.TVSHOWS,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .focusRequester(tabDetails.contentFocusRequester),
+                )
+            }
+
+            // Advanced filter (duration, genre, theme, years, country, awards), searched by the server
+            5 -> {
+                com.github.damontecres.wholphin.ui.components.FilterTab(
+                    libraryId = destination.itemId,
                     itemType = BaseItemKind.SERIES,
                     collectionType = CollectionType.TVSHOWS,
                     modifier =
