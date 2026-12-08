@@ -114,7 +114,5 @@ data class NominatedItem(
 @Serializable
 data class NominatedCategory(
     @SerialName("Categoria") val category: String,
-    @SerialName("Resultado") val result: String = "",
-) {
-    val won get() = result.equals("ganadora", ignoreCase = true) || result.equals("winner", ignoreCase = true)
-}
+    @SerialName("Ganadora") val won: Boolean = false,
+)
