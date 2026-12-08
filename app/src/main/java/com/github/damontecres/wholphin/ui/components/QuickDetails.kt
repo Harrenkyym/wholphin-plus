@@ -45,7 +45,8 @@ fun QuickDetails(
     Row(modifier = modifier) {
         if (details != null) {
             QuickDetailsText(details.basic, Modifier, textStyle, inlineContentMap)
-            if (DisplayToggle.OFFICIAL_RATING in enabled) {
+            // Wholphin+: no age rating anywhere (Jaime: the US ratings are of no use)
+            if (false && DisplayToggle.OFFICIAL_RATING in enabled) {
                 QuickDetailsText(details.officialRating, Modifier, textStyle, inlineContentMap)
             }
             if (DisplayToggle.COMMUNITY_RATING in enabled) {

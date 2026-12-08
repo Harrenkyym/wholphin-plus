@@ -292,17 +292,14 @@ private fun HeroInfo(
             }
         }
         TitleOrLogo(item = item, showLogo = true, modifier = Modifier.fillMaxWidth(0.8f))
-        HeroDetailsLine(item, slide)
-        val genresThemes =
-            listOf(slide?.genres.orEmpty().joinToString(" · "), slide?.themes.orEmpty().joinToString(" · "))
-                .filter { it.isNotBlank() }
-                .joinToString("  |  ")
-        if (genresThemes.isNotBlank()) {
-            Text(genresThemes, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-        }
-        slide?.highlight?.let {
-            Text("🏆 $it", style = MaterialTheme.typography.titleSmall, color = Gold, fontWeight = FontWeight.Bold)
-        }
+        PlusInfoTop(
+            item = item,
+            countries = slide?.countries.orEmpty(),
+            faRating = slide?.faRating,
+            genres = slide?.genres.orEmpty(),
+            themes = slide?.themes.orEmpty(),
+            highlight = slide?.highlight,
+        )
         slide?.phrase?.takeIf { it.isNotBlank() }?.let {
             Text(
                 it,
@@ -319,69 +316,10 @@ private fun HeroInfo(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
             )
         }
-        val crew =
-            listOfNotNull(
-                slide?.directors?.takeIf { it.isNotEmpty() }?.let { "Dirección: " + it.joinToString(" · ") },
-                slide?.cast?.takeIf { it.isNotEmpty() }?.let { "Reparto: " + it.joinToString(" · ") },
-            )
-        if (crew.isNotEmpty()) {
-            Text(
-                crew.joinToString("     "),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-        }
+        PlusCrewLine(slide?.directors.orEmpty(), slide?.cast.orEmpty())
     }
 }
 
-/** "1976 • 🇺🇸 Estados Unidos • 2h • ES-18 • FA 7,8 • 7,8★ • 93%🍅": the countries right after the year */
-@Composable
-private fun HeroDetailsLine(
-    item: BaseItem?,
-    slide: HeroSlide?,
-) {
-    val details = item?.ui?.quickDetails
-    val style = MaterialTheme.typography.titleSmall
-    val inline = com.github.damontecres.wholphin.ui.components.rememberQuickDetailsContentMap(style)
-    val dot = "  \u2022  "
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (details != null) {
-            val basic = details.basic
-            val cut = basic.text.indexOf(dot)
-            val countries = slide?.countries.orEmpty()
-            val text =
-                androidx.compose.ui.text.buildAnnotatedString {
-                    if (cut > 0 && countries.isNotEmpty()) {
-                        append(basic.subSequence(0, cut))
-                        append(dot)
-                        append(countries.joinToString(" · "))
-                        append(basic.subSequence(cut, basic.length))
-                    } else {
-                        append(basic)
-                        if (countries.isNotEmpty()) {
-                            append(dot)
-                            append(countries.joinToString(" · "))
-                        }
-                    }
-                    details.officialRating?.let { append(it) }
-                    slide?.faRating?.let {
-                        append(dot)
-                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Gold, fontWeight = FontWeight.Bold))
-                        append("FA")
-                        pop()
-                        append(" " + "%.1f".format(it).replace('.', ','))
-                    }
-                    details.communityRating?.let { append(it) }
-                    details.criticRating?.let { append(it) }
-                }
-            Text(text, style = style, inlineContent = inline, maxLines = 1)
-        }
-        item?.timeRemainingOrRuntime?.let {
-            com.github.damontecres.wholphin.ui.components.TimeRemaining(it, textStyle = style)
-        }
-    }
-}
 
 @Composable
 private fun HeroLabel(

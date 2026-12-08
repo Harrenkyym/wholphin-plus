@@ -589,6 +589,40 @@ fun HomePageHeader(
     showLogo: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // Wholphin+: for movies and shows, the same info as the home hero (countries, FA, genres |
+    // themes, award, direction and cast); lines wrap instead of being cut
+    val plusInfo = rememberPlusItemInfo(item)
+    if (item != null && (item.type == BaseItemKind.MOVIE || item.type == BaseItemKind.SERIES)) {
+        val info = plusInfo ?: PlusItemInfo()
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = modifier,
+        ) {
+            TitleOrLogo(
+                title = item.title,
+                logoImageUrl = rememberLogoUrl(item),
+                showLogo = showLogo,
+                modifier = Modifier.fillMaxWidth(.75f),
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.fillMaxWidth(.7f),
+            ) {
+                PlusRowHeaderInfo(item, info)
+                item.data.overview?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                PlusCrewLine(info.crew["direccion"].orEmpty(), info.cast)
+            }
+        }
+        return
+    }
     val isEpisode = item?.type == BaseItemKind.EPISODE
     val title =
         remember(item?.id) {
