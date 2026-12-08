@@ -150,8 +150,8 @@ fun PlusInfoTop(
         Text(text, style = style, inlineContent = inline)
     }
     val genresThemes =
-        // "Película | Drama · Comedia | Drogas"
-        listOf(kind.orEmpty(), genres.joinToString(" · "), themes.joinToString(" · "))
+        // Only genres and themes (Jaime: the kind of title doesn't go here)
+        listOf(genres.joinToString(" · "), themes.joinToString(" · "))
             .filter { it.isNotBlank() }
             .joinToString("  |  ")
     if (genresThemes.isNotBlank()) {
