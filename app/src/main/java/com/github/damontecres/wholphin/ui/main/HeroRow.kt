@@ -300,6 +300,7 @@ private fun HeroInfo(
             themes = slide?.themes.orEmpty(),
             highlight = slide?.highlight,
             onlyOriginal = slide?.onlyOriginal == true,
+            kind = slide?.kind,
         )
         slide?.phrase?.takeIf { it.isNotBlank() }?.let {
             Text(

@@ -51,6 +51,7 @@ data class PlusItemInfo(
     @SerialName("equipo") val crew: Map<String, List<String>> = emptyMap(),
     /** No Spanish audio and an original version that isn't Spanish */
     @SerialName("solo_vo") val onlyOriginal: Boolean = false,
+    @SerialName("tipo") val kind: String? = null,
 ) {
     val countriesWithFlags: List<String>
         get() = countries.mapIndexed { i, c -> listOf(flags.getOrNull(i).orEmpty(), c).filter { it.isNotBlank() }.joinToString(" ") }
@@ -125,6 +126,7 @@ fun PlusInfoTop(
     themes: List<String>,
     highlight: String?,
     onlyOriginal: Boolean = false,
+    kind: String? = null,
 ) {
     val details = item?.ui?.quickDetails
     val style = MaterialTheme.typography.titleSmall
@@ -148,7 +150,8 @@ fun PlusInfoTop(
         Text(text, style = style, inlineContent = inline)
     }
     val genresThemes =
-        listOf(genres.joinToString(" · "), themes.joinToString(" · "))
+        // "Película | Drama · Comedia | Drogas"
+        listOf(kind.orEmpty(), genres.joinToString(" · "), themes.joinToString(" · "))
             .filter { it.isNotBlank() }
             .joinToString("  |  ")
     if (genresThemes.isNotBlank()) {
@@ -205,5 +208,6 @@ fun PlusRowHeaderInfo(
         themes = info.themes.take(3),
         highlight = info.highlight,
         onlyOriginal = info.onlyOriginal,
+        kind = info.kind,
     )
 }
