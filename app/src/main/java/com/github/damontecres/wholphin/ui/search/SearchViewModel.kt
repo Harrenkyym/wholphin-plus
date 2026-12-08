@@ -91,6 +91,10 @@ class SearchViewModel
         val position = MutableStateFlow(RowColumn(0, 0))
 
         private var currentQuery: String? = null
+
+        // Wholphin+: searches still running for an older text ("cli" while typing "clint") are
+        // cancelled, and their results never replace those of the current text
+        private val searchJobs = mutableListOf<kotlinx.coroutines.Job>()
         private var combinedMode = false
 
         private val _programDialogState = MutableStateFlow(ProgramDialogState())
@@ -188,6 +192,8 @@ class SearchViewModel
             }
             currentQuery = query
             combinedMode = combined
+            searchJobs.forEach { it.cancel() }
+            searchJobs.clear()
             if (query.isNotNullOrBlank()) {
                 _state.update {
                     it.copy(
@@ -227,7 +233,7 @@ class SearchViewModel
             query: String,
             type: BaseItemKind,
         ) {
-            viewModelScope.launchIO {
+            searchJobs += viewModelScope.launchIO {
                 try {
                     val items: List<BaseItem> =
                         when (type) {
@@ -281,18 +287,20 @@ class SearchViewModel
                             compareBy<BaseItem> { SearchRelevance.score(it, query) },
                         )
                     Timber.v("Search finished for %s, %s results", type, sorted.size)
+                    if (currentQuery != query) return@launchIO
                     _state.value.results[type] = SearchResult.Success(sorted)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
                     Timber.e(ex, "Exception searching for $type")
+                    if (currentQuery != query) return@launchIO
                     _state.value.results[type] = SearchResult.Error(ex)
                 }
             }
         }
 
         private fun searchCombined(query: String) {
-            viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
+            searchJobs += viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
                 try {
                     Timber.v("Starting searchCombined")
                     val request =
@@ -314,9 +322,13 @@ class SearchViewModel
                             compareBy<BaseItem> { SearchRelevance.score(it, query) },
                         )
                     Timber.v("searchCombined complete %s results", sorted.size)
+                    if (currentQuery != query) return@launch
                     _state.update { it.copy(combinedResults = SearchResult.Success(sorted)) }
+                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    throw ex
                 } catch (ex: Exception) {
                     Timber.e(ex, "Exception in combined search")
+                    if (currentQuery != query) return@launch
                     _state.update { it.copy(combinedResults = SearchResult.Error(ex)) }
                 }
             }
@@ -343,7 +355,7 @@ class SearchViewModel
         }
 
         private fun searchSeerr(query: String) {
-            viewModelScope.launchIO {
+            searchJobs += viewModelScope.launchIO {
                 if (seerrActive.first() && state.value.discoverEnabled) {
                     _state.update { it.copy(seerrResults = SearchResult.Searching) }
                     val results =
@@ -351,6 +363,7 @@ class SearchViewModel
                             .search(query)
                             .map { seerrService.createDiscoverItem(it) }
                             .filter { it.type == SeerrItemType.MOVIE || it.type == SeerrItemType.TV }
+                    if (currentQuery != query) return@launchIO
                     _state.update { it.copy(seerrResults = SearchResult.SuccessSeerr(results)) }
                 }
             }
