@@ -313,99 +313,64 @@ fun CollectionDetailsContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier,
     ) {
-        SharedTransitionLayout {
-            AnimatedContent(
-                targetState = itemsContentHasFocus,
-                label = "header_transition",
-            ) { targetState ->
-                if (targetState) {
-                    // Show item header
-                    LaunchedEffect(Unit) {
-                        contentFocusRequester.tryRequestFocus()
-                    }
-                    Column(
-                        Modifier.sharedBounds(
-                            rememberSharedContentState(key = "header"),
-                            animatedVisibilityScope = this@AnimatedContent,
-                            enter = slideInVertically { it / 2 } + fadeIn(),
-                            exit = slideOutVertically { it / 2 } + fadeOut(),
-                        ),
-                    ) {
-                        // This box exists so that there is something focusable above the item content
-                        // allowing focus to move up to restore the collection's header
-                        HiddenFocusBox {
-                            itemsContentHasFocus = false
+        // Wholphin+: one header that never changes; going down to the titles only hides the
+        // buttons (no second, animated copy of the same header)
+        LaunchedEffect(itemsContentHasFocus) {
+            if (itemsContentHasFocus) {
+                contentFocusRequester.tryRequestFocus()
+            } else {
+                focusRequester.tryRequestFocus()
+                focusedItem = state.collection
+            }
+        }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier =
+                Modifier
+                    .padding(bottom = if (itemsContentHasFocus) 0.dp else 16.dp)
+                    .fillMaxWidth()
+                    .onFocusChanged {
+                        if (it.hasFocus) {
+                            onChangeBackdrop.invoke(state.collection!!)
                         }
-                        // Wholphin+: the collection's own header stays (only its buttons go), instead
-                        // of switching to the focused title's header
-                        CollectionDetailsHeader(
-                            collection = state.collection!!,
-                            showLogo = preferences.appPreferences.interfacePreferences.showLogos,
-                            logoImageUrl = state.logoImageUrl,
-                            overviewOnClick = overviewOnClick,
-                            bringIntoViewRequester = bringIntoViewRequester,
-                            modifier =
-                                Modifier
-                                    .padding(
-                                        top = HeaderUtils.topPadding,
-                                        bottom = HeaderUtils.bottomPadding,
-                                    ).height(HeaderUtils.height),
-                        )
-                    }
-                } else {
-                    // Show collection header
-                    LaunchedEffect(Unit) {
-                        focusRequester.tryRequestFocus()
-                        focusedItem = state.collection
-                    }
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier =
-                            Modifier
-                                .sharedBounds(
-                                    rememberSharedContentState(key = "header"),
-                                    animatedVisibilityScope = this@AnimatedContent,
-                                    enter = slideInVertically { -it / 2 } + fadeIn(),
-                                    exit = slideOutVertically { -it / 2 } + fadeOut(),
-                                ).padding(bottom = 16.dp)
-                                .fillMaxWidth()
-                                .onFocusChanged {
-                                    if (it.hasFocus) {
-                                        onChangeBackdrop.invoke(state.collection!!)
-                                    }
-                                },
-                    ) {
-                        CollectionDetailsHeader(
-                            collection = state.collection!!,
-                            showLogo = preferences.appPreferences.interfacePreferences.showLogos,
-                            logoImageUrl = state.logoImageUrl,
-                            overviewOnClick = overviewOnClick,
-                            bringIntoViewRequester = bringIntoViewRequester,
-                            modifier =
-                                Modifier
-                                    .padding(
-                                        top = HeaderUtils.topPadding,
-                                        bottom = HeaderUtils.bottomPadding,
-                                    ).height(HeaderUtils.height),
-                        )
-                        CollectionButtons(
-                            state = state,
-                            onSortChange = onSortChange,
-                            onClickPlayAll = onClickPlayAll,
-                            onFilterChange = onFilterChange,
-                            getPossibleFilterValues = getPossibleFilterValues,
-                            onClickViewOptions = onClickViewOptions,
-                            favoriteOnClick = favoriteOnClick,
-                            onConfirmDelete = onConfirmDelete,
-                            canDelete = canDelete,
-                            moreOnClick = moreOnClick,
-                            modifier =
-                                Modifier
-                                    .focusRequester(focusRequester)
-                                    .fillMaxWidth(),
-                        )
-                    }
+                    },
+        ) {
+            if (itemsContentHasFocus) {
+                // Something focusable above the titles, so that up brings the buttons back
+                HiddenFocusBox {
+                    itemsContentHasFocus = false
                 }
+            }
+            CollectionDetailsHeader(
+                collection = state.collection!!,
+                showLogo = preferences.appPreferences.interfacePreferences.showLogos,
+                logoImageUrl = state.logoImageUrl,
+                overviewOnClick = overviewOnClick,
+                bringIntoViewRequester = bringIntoViewRequester,
+                modifier =
+                    Modifier
+                        .padding(
+                            top = HeaderUtils.topPadding,
+                            bottom = HeaderUtils.bottomPadding,
+                        ).height(HeaderUtils.height),
+            )
+            if (!itemsContentHasFocus) {
+                CollectionButtons(
+                    state = state,
+                    onSortChange = onSortChange,
+                    onClickPlayAll = onClickPlayAll,
+                    onFilterChange = onFilterChange,
+                    getPossibleFilterValues = getPossibleFilterValues,
+                    onClickViewOptions = onClickViewOptions,
+                    favoriteOnClick = favoriteOnClick,
+                    onConfirmDelete = onConfirmDelete,
+                    canDelete = canDelete,
+                    moreOnClick = moreOnClick,
+                    modifier =
+                        Modifier
+                            .focusRequester(focusRequester)
+                            .fillMaxWidth(),
+                )
             }
         }
         Box(
@@ -427,12 +392,14 @@ fun CollectionDetailsContent(
                 if (state.itemFilter.ids != null) onFilterChange(state.itemFilter.copy(ids = null))
             }
             var awardCategory by remember(state.collection?.id) { mutableStateOf<List<java.util.UUID>?>(null) }
+            var awardCategoryName by remember(state.collection?.id) { mutableStateOf<String?>(null) }
             if (awardWinners != null && awardWinners.isEdition) {
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
                     AwardCategoryBar(
                         winners = awardWinners,
                         selectedIds = awardCategory,
                         onSelect = { ids -> awardCategory = ids },
+                        onSelectName = { name -> awardCategoryName = name },
                     )
                     val shown = awardCategory?.toSet()
                     // With "separate by type" on, the titles come in separateItems, not in items:
@@ -449,6 +416,8 @@ fun CollectionDetailsContent(
                     CollectionMixedGrid(
                         preferences = preferences,
                         state = shownState,
+                        // In one category, the band only on that category's winner
+                        winnersOverride = awardCategoryName?.let { awardWinners.onlyIn(it) },
                         onClickItem = onClickItem,
                         onLongClickItem = onLongClickItem,
                         onClickPlay = onClickPlay,

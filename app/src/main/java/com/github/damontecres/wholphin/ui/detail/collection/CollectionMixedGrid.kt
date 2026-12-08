@@ -32,6 +32,7 @@ fun CollectionMixedGrid(
     letterPosition: suspend (Char) -> Int,
     modifier: Modifier = Modifier,
     onFocusPosition: (RowColumn) -> Unit = {},
+    winnersOverride: CollectionWinners? = null,
 ) {
     val gridFocusRequester = remember { FocusRequester() }
 
@@ -45,7 +46,7 @@ fun CollectionMixedGrid(
 
             val cardViewOptions = state.viewOptions.cardViewOptions
             // Inside an award category collection its winners carry the winner band
-            val winners = state.collection?.let { rememberCollectionWinners(it.id) } ?: CollectionWinners()
+            val winners = winnersOverride ?: state.collection?.let { rememberCollectionWinners(it.id) } ?: CollectionWinners()
             CardGrid(
                 pager = state.items,
                 onClickItem = { index: Int, item: BaseItem -> onClickItem.invoke(RowColumn(0, index), item) },

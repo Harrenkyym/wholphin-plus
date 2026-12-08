@@ -45,6 +45,10 @@ data class CollectionWinners(
 ) {
     val isEdition get() = categories.isNotEmpty()
 
+    /** The same, with the winner band only on who won [category] */
+    fun onlyIn(category: String): CollectionWinners =
+        copy(ids = categories.filterValues { list -> list.any { it.category == category && it.won } }.keys.intersect(ids))
+
     /** Ids (any format) of the titles nominated in [category] */
     fun idsIn(category: String): List<java.util.UUID> =
         categories
@@ -186,6 +190,7 @@ fun AwardCategoryBar(
     selectedIds: Collection<java.util.UUID>?,
     onSelect: (List<java.util.UUID>?) -> Unit,
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    onSelectName: (String?) -> Unit = {},
 ) {
     val selected = selectedIds?.toSet()
     androidx.compose.foundation.lazy.LazyRow(
@@ -194,7 +199,10 @@ fun AwardCategoryBar(
         modifier = modifier,
     ) {
         item {
-            androidx.tv.material3.FilterChip(selected = selected == null, onClick = { onSelect(null) }) {
+            androidx.tv.material3.FilterChip(selected = selected == null, onClick = {
+                onSelect(null)
+                onSelectName(null)
+            }) {
                 androidx.tv.material3.Text("Todas")
             }
         }
@@ -204,7 +212,10 @@ fun AwardCategoryBar(
             if (ids.isNotEmpty()) {
                 androidx.tv.material3.FilterChip(
                     selected = selected != null && selected == ids.toSet(),
-                    onClick = { onSelect(ids) },
+                    onClick = {
+                        onSelect(ids)
+                        onSelectName(cat)
+                    },
                 ) { androidx.tv.material3.Text(cat) }
             }
         }
