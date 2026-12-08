@@ -1,6 +1,5 @@
 package com.github.damontecres.wholphin.ui.detail.series
 
-import com.github.damontecres.wholphin.ui.detail.AwardsSection
 import android.content.res.Resources
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -570,7 +569,7 @@ fun SeriesDetailsContent(
                 }
                 // Awards and nominations (from a server plugin), after the cast
                 item {
-                    AwardsSection(itemId = series.id, modifier = Modifier.fillMaxWidth())
+                    com.github.damontecres.wholphin.ui.detail.AwardsSection(itemId = series.id, modifier = Modifier.fillMaxWidth())
                 }
                 if (extras.isNotEmpty()) {
                     item {
