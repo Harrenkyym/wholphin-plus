@@ -217,7 +217,22 @@ private fun AwardLineRow(
         onClick = onClick,
         enabled = line.linkId != null,
         shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent),
+        // A discreet focus: a soft highlight, no zoom (the year stays visible)
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                focusedContainerColor = Color.White.copy(alpha = 0.12f),
+                focusedContentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        border =
+            ClickableSurfaceDefaults.border(
+                focusedBorder =
+                    androidx.tv.material3.Border(
+                        androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
+                    ),
+            ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
