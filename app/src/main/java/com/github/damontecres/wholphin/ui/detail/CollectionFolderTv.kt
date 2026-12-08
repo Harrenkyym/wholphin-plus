@@ -1,6 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail
 
-import com.github.damontecres.wholphin.ui.components.TagCardGrid
+import com.github.damontecres.wholphin.ui.components.ThemeCardGrid
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -144,12 +144,10 @@ fun CollectionFolderTv(
                 )
             }
 
-            // Themes (plain tags)
+            // Themes (from the server: e.g. FilmAffinity subgenres)
             4 -> {
-                TagCardGrid(
-                    itemId = destination.itemId,
-                    includeItemTypes = listOf(BaseItemKind.SERIES),
-                    collectionType = CollectionType.TVSHOWS,
+                ThemeCardGrid(
+                    itemType = BaseItemKind.SERIES,
                     modifier =
                         Modifier
                             .fillMaxSize()

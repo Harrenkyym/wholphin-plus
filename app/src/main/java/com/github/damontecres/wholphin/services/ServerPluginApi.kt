@@ -35,6 +35,7 @@ class ServerPluginApi
         companion object {
             private const val HOME_CONFIG_PATH = "homesettings"
             private const val SEERR_CONFIG_PATH = "seerrsettings"
+            private const val THEMES_PATH = "themes"
         }
 
         /**
@@ -90,7 +91,25 @@ class ServerPluginApi
             executeRequest<HomePageSettings>(HOME_CONFIG_PATH)?.takeIf { it.rows.isNotEmpty() }
 
         /**
+         * Themes offered by the server for a library tab (e.g. FilmAffinity subgenres), each with
+         * the ids of its titles of the given type ("Movie" or "Series"); empty if the server has none.
+         */
+        suspend fun fetchThemes(type: String): List<ServerTheme> =
+            executeRequest<ServerThemes>("$THEMES_PATH?type=$type")?.themes.orEmpty()
+
+        /**
          * Get the [SeerrPluginSettings] as configured by teh server plugin, or null if none are configured
          */
         suspend fun fetchSeerrSettings(): SeerrPluginSettings? = executeRequest(SEERR_CONFIG_PATH)
     }
+
+@kotlinx.serialization.Serializable
+data class ServerThemes(
+    val themes: List<ServerTheme> = emptyList(),
+)
+
+@kotlinx.serialization.Serializable
+data class ServerTheme(
+    val name: String,
+    val ids: List<String> = emptyList(),
+)
