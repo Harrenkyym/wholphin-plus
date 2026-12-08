@@ -8,14 +8,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
@@ -117,11 +119,27 @@ fun HeroRow(
     }
 
     val item = items.getOrNull(index)
+    Box(modifier = modifier.height(HERO_HEIGHT)) {
+    if (count > 1) {
+        // Only a discreet arrow on each side (no progress bar): left/right move as always
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = if (focused) 0.55f else 0.25f),
+            modifier = Modifier.align(Alignment.CenterStart).size(36.dp),
+        )
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = if (focused) 0.55f else 0.25f),
+            modifier = Modifier.align(Alignment.CenterEnd).size(36.dp),
+        )
+    }
     Column(
         verticalArrangement = Arrangement.Bottom,
         modifier =
-            modifier
-                .height(HERO_HEIGHT)
+            Modifier
+                .fillMaxSize()
                 .onFocusChanged { focused = it.hasFocus }
                 .padding(start = 48.dp, end = 48.dp, bottom = 8.dp),
     ) {
@@ -178,11 +196,8 @@ fun HeroRow(
                 Spacer(Modifier.width(6.dp))
                 Text("Más info")
             }
-            if (count > 1) {
-                Spacer(Modifier.width(16.dp))
-                HeroDots(count = count, current = index)
-            }
         }
+    }
     }
 }
 
@@ -278,34 +293,5 @@ private fun HeroLabel(
             letterSpacing = 1.sp,
             color = Color.White,
         )
-    }
-}
-
-@Composable
-private fun HeroDots(
-    count: Int,
-    current: Int,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier,
-    ) {
-        repeat(count) { i ->
-            Box(
-                modifier =
-                    Modifier
-                        .size(width = if (i == current) 22.dp else 10.dp, height = 3.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (i <= current) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                            },
-                        ),
-            )
-        }
     }
 }
