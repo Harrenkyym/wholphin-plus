@@ -102,28 +102,28 @@ fun QuickDetailsWithExtraRatings(
         }
     val style = MaterialTheme.typography.titleSmall
     val inline = rememberQuickDetailsContentMap(style)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier,
-    ) {
-        // Year, length, age rating; then FilmAffinity (the main one), then IMDb's star and the tomato
-        QuickDetails(withCountries?.copy(communityRating = null, criticRating = null), null)
-        ratings.forEach { r ->
-            Text(
-                buildAnnotatedString {
-                    append("  \u2022  ")
-                    withStyle(SpanStyle(color = Color(0xFFF5C518), fontWeight = FontWeight.Bold)) { append(r.short) }
-                    append(" ")
-                    append("%.1f".format(r.value).replace('.', ','))
-                },
-                style = style,
-                maxLines = 1,
-            )
+    // One text that wraps (never cut): year, countries, runtime, FA, IMDb's star, tomato, ends at
+    val text =
+        buildAnnotatedString {
+            withCountries?.let { append(it.basic) }
+            ratings.forEach { r ->
+                append("  •  ")
+                withStyle(SpanStyle(color = Color(0xFFF5C518), fontWeight = FontWeight.Bold)) { append(r.short) }
+                append(" " + "%.1f".format(r.value).replace('.', ','))
+            }
+            details?.communityRating?.let { append(it) }
+            details?.criticRating?.let { append(it) }
+            if (timeRemaining != null) {
+                append(
+                    "  •  Termina a las " +
+                        java.time.LocalTime
+                            .now()
+                            .plusSeconds(timeRemaining.inWholeSeconds)
+                            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+                )
+            }
         }
-        QuickDetailsText(details?.communityRating, Modifier, style, inline)
-        QuickDetailsText(details?.criticRating, Modifier, style, inline)
-        if (timeRemaining != null) TimeRemaining(timeRemaining, textStyle = style)
-    }
+    Text(text, style = style, inlineContent = inline, modifier = modifier)
 }
 
 @HiltViewModel(assistedFactory = ItemExtrasViewModel.Factory::class)
