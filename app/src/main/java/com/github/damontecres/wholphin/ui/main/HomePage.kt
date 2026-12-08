@@ -372,7 +372,9 @@ fun HomePageContent(
                 }
             val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
             CompositionLocalProvider(
-                LocalBringIntoViewSpec provides ScrollToTopBringIntoViewSpec(spaceAbovePx),
+                // While the hero has focus the page stays at its top: moving between its buttons must
+                // not scroll it away (that hid the logo and overview)
+                LocalBringIntoViewSpec provides if (heroFocused) HeroNoScrollSpec else ScrollToTopBringIntoViewSpec(spaceAbovePx),
             ) {
                 LazyColumn(
                     state = listState,

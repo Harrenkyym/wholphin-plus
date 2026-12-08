@@ -66,6 +66,16 @@ const val HERO_ROTATE_MILLIS = 10_000L
 /** Height of the hero. The page header is hidden while the hero has focus. */
 val HERO_HEIGHT = 430.dp
 
+/** No scrolling for focus moves inside the hero (it already sits at the top of the page) */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+object HeroNoScrollSpec : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(
+        offset: Float,
+        size: Float,
+        containerSize: Float,
+    ): Float = 0f
+}
+
 private val Gold = Color(0xFFF5C518)
 private val Accent = Color(0xFF0B7FAB)
 
