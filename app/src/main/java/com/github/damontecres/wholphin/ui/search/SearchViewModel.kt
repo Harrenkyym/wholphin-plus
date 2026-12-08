@@ -270,6 +270,25 @@ class SearchViewModel
                             }
 
                             else -> {
+                                // Wholphin+: movies and shows from the server's search (titles in
+                                // any language, no accents, typos); Jellyfin's if it has nothing
+                                val plusIds =
+                                    if (type == BaseItemKind.MOVIE || type == BaseItemKind.SERIES) {
+                                        PlusSearch.ids(context, query, type)
+                                    } else {
+                                        null
+                                    }
+                                if (!plusIds.isNullOrEmpty()) {
+                                    val found =
+                                        api.libraryApi
+                                            .getItems(GetItemsRequest(ids = plusIds.take(SEARCH_LIMIT), fields = SlimItemFields))
+                                            .toBaseItems(api, false)
+                                            .associateBy { it.id }
+                                    val ordered = plusIds.mapNotNull { found[it] }
+                                    if (currentQuery != query) return@launchIO
+                                    _state.value.results[type] = SearchResult.Success(ordered)
+                                    return@launchIO
+                                }
                                 val request =
                                     GetItemsRequest(
                                         searchTerm = query,
