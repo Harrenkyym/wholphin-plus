@@ -51,6 +51,8 @@ data class GetItemsFilter(
     val years: List<Int>? = null,
     val decades: List<Int>? = null,
     val override: GetItemsFilterOverride = GetItemsFilterOverride.NONE,
+    /** Restrict to these items (e.g. a theme sent by the server); not a user-editable filter */
+    val ids: List<UUID>? = null,
 ) {
     /**
      * Returns how many of filters are actually being used in this [GetItemsFilter]
@@ -86,6 +88,7 @@ data class GetItemsFilter(
         overwriteIncludeTypes: Boolean = true,
     ) = req.copy(
         includeItemTypes = if (overwriteIncludeTypes) includeItemTypes else req.includeItemTypes,
+        ids = ids ?: req.ids,
         isFavorite = favorite,
         genreIds = genres,
         minCommunityRating = minCommunityRating,
@@ -190,6 +193,7 @@ data class GetItemsFilter(
             years = years ?: filter.years,
             decades = decades ?: filter.decades,
             override = override,
+            ids = ids ?: filter.ids,
         )
 }
 

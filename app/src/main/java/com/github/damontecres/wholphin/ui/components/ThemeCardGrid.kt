@@ -18,8 +18,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.data.ServerRepository
-import com.github.damontecres.wholphin.data.model.HomeGetItemsFilter
-import com.github.damontecres.wholphin.data.model.HomeRowConfig
+import com.github.damontecres.wholphin.data.model.CollectionFolderFilter
+import com.github.damontecres.wholphin.data.model.GetItemsFilter
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.ServerThemesApi
@@ -29,7 +29,7 @@ import com.github.damontecres.wholphin.ui.detail.CardGrid
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.tryRequestFocus
-import com.github.damontecres.wholphin.ui.util.StringStringProvider
+import com.github.damontecres.wholphin.ui.toServerString
 import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.GetItemsRequestHandler
 import dagger.assisted.Assisted
@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
@@ -62,11 +63,15 @@ class ThemeViewModel
         private val imageUrlService: ImageUrlService,
         private val serverRepository: ServerRepository,
         val navigationManager: NavigationManager,
+        @Assisted private val libraryId: UUID,
         @Assisted private val itemType: BaseItemKind,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
-            fun create(itemType: BaseItemKind): ThemeViewModel
+            fun create(
+                libraryId: UUID,
+                itemType: BaseItemKind,
+            ): ThemeViewModel
         }
 
         private val _state = MutableStateFlow<DataLoadingState<List<LibraryTheme>>>(DataLoadingState.Pending)
@@ -129,16 +134,25 @@ class ThemeViewModel
             }
         }
 
-        fun open(theme: LibraryTheme) {
+        /** Opens the theme like a genre: the library's own grid (sorting, filters…) with only its titles */
+        fun open(
+            theme: LibraryTheme,
+            libraryName: String?,
+            collectionType: CollectionType,
+        ) {
             navigationManager.navigateTo(
-                Destination.MoreHomeRow(
-                    title = StringStringProvider(theme.card.name),
-                    config =
-                        HomeRowConfig.GetItems(
-                            title = theme.card.name,
-                            filter = HomeGetItemsFilter(ids = theme.ids),
+                Destination.FilteredCollection(
+                    itemId = libraryId,
+                    parentType = BaseItemKind.GENRE,
+                    filter =
+                        CollectionFolderFilter(
+                            nameOverride = listOfNotNull(theme.card.name, libraryName).joinToString(" "),
+                            filter = GetItemsFilter(ids = theme.ids, includeItemTypes = listOf(itemType)),
+                            useSavedLibraryDisplayInfo = true,
+                            libraryDisplayInfoIdOverride = "${libraryId.toServerString()}_genres",
                         ),
-                    initialPosition = 0,
+                    recursive = true,
+                    collectionType = collectionType,
                 ),
             )
         }
@@ -150,11 +164,14 @@ class ThemeViewModel
  */
 @Composable
 fun ThemeCardGrid(
+    libraryId: UUID,
+    libraryName: String?,
     itemType: BaseItemKind,
+    collectionType: CollectionType,
     modifier: Modifier = Modifier,
     viewModel: ThemeViewModel =
         hiltViewModel<ThemeViewModel, ThemeViewModel.Factory>(
-            creationCallback = { it.create(itemType) },
+            creationCallback = { it.create(libraryId, itemType) },
         ),
 ) {
     val columns = 4
@@ -184,7 +201,7 @@ fun ThemeCardGrid(
                 LaunchedEffect(Unit) { gridFocusRequester.tryRequestFocus() }
                 CardGrid(
                     pager = cards,
-                    onClickItem = { index, _ -> themes.getOrNull(index)?.let(viewModel::open) },
+                    onClickItem = { index, _ -> themes.getOrNull(index)?.let { viewModel.open(it, libraryName, collectionType) } },
                     onLongClickItem = { _, _ -> },
                     onClickPlay = { _, _ -> },
                     letterPosition = { letter ->

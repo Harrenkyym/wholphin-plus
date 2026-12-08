@@ -151,7 +151,10 @@ fun CollectionFolderMovie(
             // Themes (from the server: e.g. FilmAffinity subgenres)
             4 -> {
                 ThemeCardGrid(
+                    libraryId = destination.itemId,
+                    libraryName = null,
                     itemType = BaseItemKind.MOVIE,
+                    collectionType = CollectionType.MOVIES,
                     modifier =
                         Modifier
                             .fillMaxSize()

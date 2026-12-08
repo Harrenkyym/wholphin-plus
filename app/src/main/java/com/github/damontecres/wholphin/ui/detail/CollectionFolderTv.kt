@@ -147,7 +147,10 @@ fun CollectionFolderTv(
             // Themes (from the server: e.g. FilmAffinity subgenres)
             4 -> {
                 ThemeCardGrid(
+                    libraryId = destination.itemId,
+                    libraryName = null,
                     itemType = BaseItemKind.SERIES,
+                    collectionType = CollectionType.TVSHOWS,
                     modifier =
                         Modifier
                             .fillMaxSize()
