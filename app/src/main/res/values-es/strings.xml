@@ -756,5 +756,4 @@
         <item quantity="many">%1$d Episodios</item>
         <item quantity="other">%1$d Episodios</item>
     </plurals>
-    <string name="themes">Temáticas</string>
 </resources>
