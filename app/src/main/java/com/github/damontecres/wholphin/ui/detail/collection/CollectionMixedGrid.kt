@@ -63,7 +63,7 @@ fun CollectionMixedGrid(
                     onFocusPosition.invoke(RowColumn(0, newPosition))
                 },
                 cardContent = { (item, index, onClick, onLongClick, widthPx, mod) ->
-                    Box(modifier = mod) {
+                    Box {
                         GridCard(
                             item = item,
                             onClick = onClick,
@@ -73,6 +73,7 @@ fun CollectionMixedGrid(
                             imageType = cardViewOptions.imageType,
                             showTitle = cardViewOptions.showTitles,
                             fillWidth = widthPx,
+                            modifier = mod,
                         )
                         if (winners.isWinner(item?.id)) {
                             WinnerBand(winners.text)
