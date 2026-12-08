@@ -81,7 +81,9 @@ data class FilterOptions(
     val tema: List<FilterOption> = emptyList(),
     val decada: List<FilterOption> = emptyList(),
     val pais: List<FilterOption> = emptyList(),
+    val idioma: List<FilterOption> = emptyList(),
     val premio: List<FilterOption> = emptyList(),
+    val total: Int? = null,
     val anios: List<Int> = emptyList(),
     val notas: List<RatingSource> = emptyList(),
 )
@@ -117,6 +119,7 @@ private val FILTER_GROUPS =
         "tema" to "Temática",
         "decada" to "Década",
         "pais" to "Nacionalidad",
+        "idioma" to "Idioma del audio",
         "premio" to "Premio ganado",
     )
 
@@ -129,6 +132,8 @@ data class FilterState(
     val ratingSource: String = "fa",
     val ratingMin: Double? = null,
     val total: Int? = null,
+    /** Counts with what is chosen in the other groups (live filter); null until known */
+    val live: FilterOptions? = null,
     val error: Boolean = false,
 )
 
@@ -203,9 +208,10 @@ class FilterTabViewModel
             countJob?.cancel()
             countJob =
                 viewModelScope.launch {
-                    delay(250)
-                    val r = get<FilterResult>("filter", params())
-                    _state.update { it.copy(total = r?.total) }
+                    delay(200)
+                    // Live: each option counted with the rest applied; the ones that would give 0 go
+                    val live = get<FilterOptions>("filter/options", params())
+                    _state.update { it.copy(total = live?.total ?: it.total, live = live ?: it.live) }
                 }
         }
 
@@ -352,8 +358,28 @@ fun FilterTab(
                     "tema" -> options.tema
                     "decada" -> options.decada
                     "pais" -> options.pais
+                    "idioma" -> options.idioma
                     else -> options.premio
                 }
+            // Live filter: counts with the rest applied; options that would give 0 are hidden
+            // (unless chosen, so they can be unchosen)
+            val liveList =
+                state.live?.let { live ->
+                    val counts =
+                        when (key) {
+                            "duracion" -> live.duracion
+                            "genero" -> live.genero
+                            "tema" -> live.tema
+                            "decada" -> live.decada
+                            "pais" -> live.pais
+                            "idioma" -> live.idioma
+                            else -> live.premio
+                        }.associate { it.valor.lowercase() to it.n }
+                    list.mapNotNull { o ->
+                        val n = counts[o.valor.lowercase()] ?: 0
+                        if (n == 0 && o.valor !in state.selected[key].orEmpty()) null else o.copy(n = n)
+                    }
+                } ?: list
             item(key = key) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
@@ -371,7 +397,7 @@ fun FilterTab(
                         }
                     }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        items(list, key = { it.valor }) { o ->
+                        items(liveList, key = { it.valor }) { o ->
                             FilterChip(
                                 selected = o.valor in state.selected[key].orEmpty(),
                                 onClick = { viewModel.toggle(key, o.valor) },
