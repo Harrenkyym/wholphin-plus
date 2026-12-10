@@ -51,6 +51,7 @@ fun VideoStreamDetails(
     chosenStreams: ChosenStreams?,
     numberOfVersions: Int,
     modifier: Modifier = Modifier,
+    afterAudio: (@Composable () -> Unit)? = null,
 ) = VideoStreamDetails(
     chosenStreams?.source,
     chosenStreams?.videoStream,
@@ -58,6 +59,7 @@ fun VideoStreamDetails(
     chosenStreams?.subtitleStream?.stream,
     numberOfVersions,
     modifier,
+    afterAudio,
 )
 
 @Composable
@@ -68,10 +70,12 @@ fun VideoStreamDetails(
     subtitleStream: MediaStream?,
     numberOfVersions: Int = 0,
     modifier: Modifier = Modifier,
+    afterAudio: (@Composable () -> Unit)? = null,
 ) {
     val resources = LocalResources.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         modifier = modifier,
     ) {
         val video =
@@ -129,6 +133,8 @@ fun VideoStreamDetails(
             icon = R.string.fa_volume_high,
             modifier = Modifier.widthIn(max = 200.dp),
         )
+        // Wholphin+: "SOLO VO" right next to the audio track (as on the web)
+        afterAudio?.invoke()
 
         val subtitleCount =
             remember(source) {

@@ -77,6 +77,7 @@ fun MovieDetailsHeader(
                 itemId = movie.id,
                 genres = dto.genres,
                 modifier = Modifier.padding(start = HeaderUtils.startPadding),
+                showOnlyOriginal = false,
             )
             com.github.damontecres.wholphin.ui.components.ThemesAndCountries(
                 itemId = movie.id,
@@ -86,6 +87,7 @@ fun MovieDetailsHeader(
             VideoStreamDetails(
                 chosenStreams = chosenStreams,
                 numberOfVersions = movie.data.mediaSourceCount ?: 0,
+                afterAudio = { com.github.damontecres.wholphin.ui.components.OnlyOriginalBadgeFor(movie.id) },
                 modifier =
                     Modifier.padding(
                         start = HeaderUtils.startPadding,

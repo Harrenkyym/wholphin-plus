@@ -169,6 +169,7 @@ fun GenresAndThemes(
     itemId: UUID,
     genres: List<String>?,
     modifier: Modifier = Modifier,
+    showOnlyOriginal: Boolean = true,
     viewModel: ItemExtrasViewModel =
         hiltViewModel<ItemExtrasViewModel, ItemExtrasViewModel.Factory>(
             key = "extras_$itemId",
@@ -188,6 +189,23 @@ fun GenresAndThemes(
             modifier = modifier,
         )
     }
+    if (showOnlyOriginal && extras.onlyOriginal) {
+        com.github.damontecres.wholphin.ui.main.PlusOnlyOriginalBadge(modifier)
+    }
+}
+
+/** "SOLO VO" for this item, if it applies (shown beside the audio track in the details page) */
+@Composable
+fun OnlyOriginalBadgeFor(
+    itemId: UUID,
+    modifier: Modifier = Modifier,
+    viewModel: ItemExtrasViewModel =
+        hiltViewModel<ItemExtrasViewModel, ItemExtrasViewModel.Factory>(
+            key = "extras_$itemId",
+            creationCallback = { it.create(itemId) },
+        ),
+) {
+    val extras by viewModel.extras.collectAsState()
     if (extras.onlyOriginal) {
         com.github.damontecres.wholphin.ui.main.PlusOnlyOriginalBadge(modifier)
     }
