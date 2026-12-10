@@ -214,11 +214,15 @@ class HomeSettingsService
             // fallback if the server has none or fails.
             // A slow answer is tried again (up to 3 times) before falling back: the fallback can be
             // an old copy of the server's page (an old tribute, no current rows)
+            // Never an old home page (Jaime 08-12): while the server has the plugin, its answer is
+            // waited for (about 2 minutes, the splash stays) and the saved copy is never used.
             var fromPlugin: HomePageResolvedSettings? = null
-            for (attempt in 1..3) {
+            var pluginPresent = false
+            for (attempt in 1..12) {
                 fromPlugin =
                     try {
                         if (serverRepository.serverPluginInstalled.value || serverPluginApi.checkInstalled()) {
+                            pluginPresent = true
                             fetchSettingsFor(user.id, HomePageSettingsSource.PLUGIN)
                         } else {
                             break
@@ -230,10 +234,12 @@ class HomeSettingsService
                         null
                     }
                 if (fromPlugin != null) break
-                kotlinx.coroutines.delay(2000L * attempt)
+                kotlinx.coroutines.delay(minOf(2000L * attempt, 10_000L))
             }
             val settings =
-                fromPlugin ?: try {
+                fromPlugin ?: if (pluginPresent) {
+                    null // Jellyfin's plain rows rather than an old copy of the server's page
+                } else try {
                     fetchSettingsFor(user.id, user.config.homeSettingsSource)
                 } catch (ex: CancellationException) {
                     throw ex
