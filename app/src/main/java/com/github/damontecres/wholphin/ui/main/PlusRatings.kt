@@ -20,6 +20,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.ui.components.rememberQuickDetailsContentMap
 import java.util.Locale
@@ -103,8 +104,9 @@ fun PlusOnlyOriginalBadge(modifier: Modifier = Modifier) {
             modifier
                 .clip(RoundedCornerShape(3.dp))
                 .background(Color(0xFFB3261E))
-                .padding(horizontal = 8.dp, vertical = 2.dp),
+                .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
-        Text("SOLO VO", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 0.8.em)
+        // Readable from the sofa
+        Text("SOLO VO", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, letterSpacing = 1.sp)
     }
 }

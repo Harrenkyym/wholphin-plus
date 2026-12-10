@@ -350,7 +350,7 @@ fun HomePageContent(
             homeRows.isNotEmpty() &&
                 homeRows.none { it is HomeRowLoadingState.Loading || it is HomeRowLoadingState.Pending }
         if (allLoaded && homeRows.any { it is HomeRowLoadingState.Success && it.items.isNotEmpty() }) {
-            delay(1500) // the first backdrop, logo and posters
+            delay(3500) // the first backdrop, logo and posters really on screen (Jaime: it went too early)
             PlusStartup.homeLoaded()
         }
     }

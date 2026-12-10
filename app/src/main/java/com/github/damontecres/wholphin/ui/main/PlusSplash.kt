@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.main
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,7 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.R
-import com.github.damontecres.wholphin.ui.components.CircularProgress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -57,23 +59,56 @@ fun PlusSplash() {
     }
     AnimatedVisibility(
         visible = !ready,
-        exit = fadeOut(tween(400)),
+        exit = fadeOut(tween(600)),
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize().background(Color(0xFF1B1E2E)),
+            // Dark, like the app's card on the launcher
+            modifier = Modifier.fillMaxSize().background(Color(0xFF14161F)),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(32.dp),
+                verticalArrangement = Arrangement.spacedBy(56.dp),
             ) {
                 Image(
                     painter = painterResource(R.mipmap.ic_banner_foreground),
                     contentDescription = "Wholphin",
-                    modifier = Modifier.width(420.dp),
+                    modifier = Modifier.width(620.dp),
                 )
-                CircularProgress(Modifier.size(40.dp))
+                LoadingDots()
             }
+        }
+    }
+}
+
+/** Three dots; one grows at a time, slowly, in a loop (calmer than a spinning circle) */
+@Composable
+private fun LoadingDots() {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "dots")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 3f,
+        animationSpec =
+            androidx.compose.animation.core.infiniteRepeatable(
+                animation = tween(durationMillis = 2700, easing = androidx.compose.animation.core.LinearEasing),
+            ),
+        label = "phase",
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(28.dp),
+    ) {
+        repeat(3) { i ->
+            // 0..1 while this dot's turn lasts, smooth up and down
+            val local = (phase - i).let { if (it < 0f || it >= 1f) 0f else it }
+            val grow = kotlin.math.sin(local * Math.PI).toFloat()
+            Box(
+                modifier =
+                    Modifier
+                        .size((12 + 12 * grow).dp)
+                        .background(Color.White.copy(alpha = 0.45f + 0.5f * grow), androidx.compose.foundation.shape.CircleShape),
+            )
         }
     }
 }
