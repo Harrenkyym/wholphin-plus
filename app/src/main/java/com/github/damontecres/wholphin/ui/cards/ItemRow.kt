@@ -127,13 +127,18 @@ fun <T> ItemRow(
 }
 
 @Composable
-@NonRestartableComposable
 fun ItemRowTitle(
     title: String,
     modifier: Modifier = Modifier,
-) = Text(
-    text = title,
-    style = MaterialTheme.typography.titleLarge,
-    color = MaterialTheme.colorScheme.onBackground,
+) = androidx.compose.foundation.layout.Row(
+    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     modifier = modifier.padding(start = 8.dp),
-)
+) {
+    // Wholphin+: a big award's season shows its statuette before the title (Golden Globe...)
+    if (com.github.damontecres.wholphin.ui.main.AwardIconFor(title, 30.dp, Modifier.padding(end = 8.dp))) Unit
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onBackground,
+    )
+}

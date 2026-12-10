@@ -194,6 +194,13 @@ fun HeroRow(
                     },
         )
     }
+    // Award season: its statuette, big, on the right of the hero (Golden Globe...)
+    val heroSlide = item?.let { slides[key(it.id)] }
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 72.dp),
+    ) {
+        AwardIconFor(heroSlide?.label ?: title, 150.dp)
+    }
     Column(
         verticalArrangement = Arrangement.Bottom,
         modifier =
