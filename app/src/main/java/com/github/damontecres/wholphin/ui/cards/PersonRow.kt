@@ -64,7 +64,22 @@ fun PersonRow(
             modifier = modifier,
         ) {
             PersonRowSection("Reparto", cast, people, onClick, onLongClick)
-            PersonRowSection("Equipo técnico", crew, people, onClick, onLongClick)
+            // Under each name only the job, in Spanish (TMDB's role text can be "Screenplay" or a
+            // character); the jobs Jellyfin has no type for keep their role (already in Spanish)
+            val crewShown =
+                crew.map {
+                    val job =
+                        when (it.type) {
+                            org.jellyfin.sdk.model.api.PersonKind.WRITER -> "Guionista"
+                            org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> "Dirección"
+                            org.jellyfin.sdk.model.api.PersonKind.PRODUCER -> "Producción"
+                            org.jellyfin.sdk.model.api.PersonKind.COMPOSER -> "Música"
+                            org.jellyfin.sdk.model.api.PersonKind.EDITOR -> "Montaje"
+                            else -> it.role
+                        }
+                    it.copy(role = job)
+                }
+            PersonRowSection("Equipo técnico", crewShown, crewShown, onClick, onLongClick)
         }
         return
     }
