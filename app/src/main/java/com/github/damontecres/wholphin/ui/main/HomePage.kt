@@ -104,6 +104,8 @@ fun HomePage(
     playlistViewModel: AddPlaylistViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    // Wholphin+: the home page is on its way: the splash waits for its rows
+    androidx.compose.runtime.SideEffect { PlusStartup.homeSeen = true }
     LifecycleStartEffect(Unit) {
         viewModel.init()
         onStopOrDispose { }

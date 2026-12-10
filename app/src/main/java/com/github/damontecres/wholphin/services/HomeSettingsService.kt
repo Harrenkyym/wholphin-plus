@@ -212,19 +212,26 @@ class HomeSettingsService
             // When the server offers a home page (companion plugin), it is always used: the server
             // decides what everyone sees and it changes every day. The user's own source is the
             // fallback if the server has none or fails.
-            val fromPlugin =
-                try {
-                    if (serverRepository.serverPluginInstalled.value || serverPluginApi.checkInstalled()) {
-                        fetchSettingsFor(user.id, HomePageSettingsSource.PLUGIN)
-                    } else {
+            // A slow answer is tried again (up to 3 times) before falling back: the fallback can be
+            // an old copy of the server's page (an old tribute, no current rows)
+            var fromPlugin: HomePageResolvedSettings? = null
+            for (attempt in 1..3) {
+                fromPlugin =
+                    try {
+                        if (serverRepository.serverPluginInstalled.value || serverPluginApi.checkInstalled()) {
+                            fetchSettingsFor(user.id, HomePageSettingsSource.PLUGIN)
+                        } else {
+                            break
+                        }
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Error loading settings from the server plugin (attempt %s)", attempt)
                         null
                     }
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.w(ex, "Error loading settings from the server plugin")
-                    null
-                }
+                if (fromPlugin != null) break
+                kotlinx.coroutines.delay(2000L * attempt)
+            }
             val settings =
                 fromPlugin ?: try {
                     fetchSettingsFor(user.id, user.config.homeSettingsSource)

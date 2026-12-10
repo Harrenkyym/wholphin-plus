@@ -104,9 +104,9 @@ fun PlusOnlyOriginalBadge(modifier: Modifier = Modifier) {
             modifier
                 .clip(RoundedCornerShape(3.dp))
                 .background(Color(0xFFB3261E))
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = 6.dp, vertical = 1.dp),
     ) {
-        // Readable from the sofa
-        Text("SOLO VO", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, letterSpacing = 1.sp)
+        // The same size as the genres and themes line
+        Text("SOLO VO", color = Color.White, fontWeight = FontWeight.Bold, style = androidx.tv.material3.MaterialTheme.typography.bodyMedium)
     }
 }

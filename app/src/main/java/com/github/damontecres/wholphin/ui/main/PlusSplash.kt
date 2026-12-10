@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.R
@@ -38,7 +39,7 @@ object PlusStartup {
     @Volatile var homeSeen = false
 
     /** No home page after this long (login, a link from the launcher...): show the app */
-    const val NO_HOME_MILLIS = 4_000L
+    const val NO_HOME_MILLIS = 15_000L
 
     /** Never hold the app longer than this */
     const val MAX_MILLIS = 45_000L
@@ -70,10 +71,16 @@ fun PlusSplash() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(56.dp),
             ) {
+                // The banner art has a wide transparent margin: drawn bigger so the logo itself is big
                 Image(
                     painter = painterResource(R.mipmap.ic_banner_foreground),
                     contentDescription = "Wholphin",
-                    modifier = Modifier.width(620.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier =
+                        Modifier
+                            .width(560.dp)
+                            .height(315.dp)
+                            .graphicsLayer(scaleX = 1.7f, scaleY = 1.7f),
                 )
                 LoadingDots()
             }
