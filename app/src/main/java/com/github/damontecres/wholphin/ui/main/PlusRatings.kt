@@ -46,7 +46,7 @@ private fun Badge(
                 .clip(RoundedCornerShape(3.dp))
                 .background(background),
     ) {
-        Text(text, color = color, fontWeight = FontWeight.ExtraBold, fontSize = 0.62.em, maxLines = 1)
+        Text(text, color = color, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, lineHeight = 10.sp, maxLines = 1)
     }
 }
 
@@ -58,11 +58,11 @@ fun rememberPlusRatingsContentMap(style: TextStyle): Map<String, InlineTextConte
         base +
             mapOf(
                 "plus_fa" to
-                    InlineTextContent(Placeholder(1.5.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+                    InlineTextContent(Placeholder(1.7.em, 1.15.em, PlaceholderVerticalAlign.TextCenter)) {
                         Badge("FA", FaBlue, Color.White)
                     },
                 "plus_imdb" to
-                    InlineTextContent(Placeholder(2.3.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+                    InlineTextContent(Placeholder(2.7.em, 1.15.em, PlaceholderVerticalAlign.TextCenter)) {
                         Badge("IMDb", ImdbYellow, Color.Black)
                     },
             )
