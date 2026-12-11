@@ -139,7 +139,12 @@ class AwardsViewModel
             }
         }
 
+        /** Opens the awards view at that award and edition (no collections), like the web */
         fun open(line: AwardLine) {
+            if (line.edition.isNotBlank()) {
+                navigationManager.navigateTo(Destination.Awards(award = line.name, edition = line.edition))
+                return
+            }
             val id = line.linkId ?: return
             navigationManager.navigateTo(
                 Destination.MediaItem(id, if (line.linkIsCollection) BaseItemKind.BOX_SET else BaseItemKind.FOLDER),

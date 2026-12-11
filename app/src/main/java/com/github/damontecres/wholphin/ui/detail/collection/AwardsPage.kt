@@ -83,6 +83,7 @@ class AwardsViewModel
         private val awardsService: AwardsService,
         private val api: ApiClient,
         val navigationManager: NavigationManager,
+        private val backdropService: com.github.damontecres.wholphin.services.BackdropService,
         @Assisted("award") private val award: String?,
         @Assisted("edition") private val edition: String?,
     ) : ViewModel() {
@@ -166,6 +167,11 @@ class AwardsViewModel
         }
 
         fun open(destination: Destination) = navigationManager.navigateTo(destination)
+
+        /** The focused title's backdrop behind the page, as on the home page */
+        fun focus(item: BaseItem) {
+            viewModelScope.launchIO { backdropService.submit(item) }
+        }
     }
 
 @Composable
@@ -202,7 +208,7 @@ fun AwardsPage(
             }
 
             state.edition != null -> {
-                EditionGrid(preferences, state, onOpen = { viewModel.open(it.destination()) })
+                EditionGrid(preferences, state, onOpen = { viewModel.open(it.destination()) }, onFocus = viewModel::focus)
             }
         }
     }
@@ -305,6 +311,7 @@ private fun EditionGrid(
     preferences: UserPreferences,
     state: AwardsState,
     onOpen: (BaseItem) -> Unit,
+    onFocus: (BaseItem) -> Unit = {},
 ) {
     val view = state.edition ?: return
     val winners = state.winners
@@ -327,21 +334,26 @@ private fun EditionGrid(
             if (chosen.isNullOrEmpty()) winners else winners.onlyIn(chosen!!)
         }
 
-    // Header: the edition, or the focused title (its details and categories), as in a collection
-    Box(Modifier.height(110.dp)) {
+    // Header (half the screen at most): the edition, or the focused title as on the home page
+    // (backdrop, logo, country, FA, genres | themes, short overview, direction and cast)
+    LaunchedEffect(focused) { focused?.let(onFocus) }
+    Box(Modifier.height(230.dp).fillMaxWidth()) {
         val item = focused
         if (item == null) {
             Column {
                 TitleBlock(
                     "${view.award} ${view.edition}",
                     "${state.items.size} títulos · ${winners.ids.size} ganadoras",
+                    view.description,
                 )
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(item.name ?: "", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                QuickDetails(item.ui.quickDetails, item.timeRemainingOrRuntime)
-                NominationsText(winners.categoriesOf(item.id), Modifier.fillMaxWidth(.8f))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                com.github.damontecres.wholphin.ui.main.HomePageHeader(
+                    item = item,
+                    showLogo = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
