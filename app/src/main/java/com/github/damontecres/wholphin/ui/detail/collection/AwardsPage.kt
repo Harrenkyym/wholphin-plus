@@ -56,7 +56,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.libraryApi
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
 import java.util.UUID
@@ -446,7 +445,7 @@ class AwardsLibraryViewModel
             viewModelScope.launchIO {
                 _isAwards.value =
                     try {
-                        val name = api.userLibraryApi.getItem(itemId = libraryId).content.name
+                        val name = api.libraryApi.getItem(itemId = libraryId).content.name
                         name.equals("Premios", ignoreCase = true) && awardsService.viewAwards() != null
                     } catch (ex: Exception) {
                         Timber.w(ex, "Awards library check")
