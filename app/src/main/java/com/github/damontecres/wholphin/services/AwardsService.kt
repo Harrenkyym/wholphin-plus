@@ -60,6 +60,20 @@ class AwardsService
         suspend fun collectionNominations(collectionId: UUID): CollectionNominations? =
             get("Colecciones/" + collectionId.toString().replace("-", "") + "/Candidaturas")
 
+        private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+        /** The awards view (no collections): every award with titles in the library */
+        suspend fun viewAwards(): AwardsView? = get("Vista")
+
+        /** The editions of [award], newest first */
+        suspend fun viewEditions(award: String): AwardEditionsView? = get("Vista?premio=" + enc(award))
+
+        /** One edition: its categories (in the award's order) and its titles, most wins first */
+        suspend fun viewEdition(
+            award: String,
+            edition: String,
+        ): AwardEditionView? = get("Vista?premio=" + enc(award) + "&edicion=" + enc(edition))
+
         /** Winners (ids in "N" format) of an award category collection; empty for any other collection */
         suspend fun collectionWinners(collectionId: UUID): List<String> =
             get<CollectionWinnersDto>("Colecciones/" + collectionId.toString().replace("-", "") + "/Ganadoras")
@@ -127,4 +141,40 @@ data class NominatedCategory(
     @SerialName("Ganadora") val won: Boolean = false,
     /** Who, in a performance category ("Mikey Madison") */
     @SerialName("Interpretes") val performers: List<String> = emptyList(),
+)
+
+@Serializable
+data class AwardsView(
+    @SerialName("Premios") val awards: List<AwardSummary> = emptyList(),
+)
+
+@Serializable
+data class AwardSummary(
+    @SerialName("Nombre") val name: String,
+    @SerialName("Tipo") val type: String = "",
+    @SerialName("Ediciones") val editions: Int = 0,
+    @SerialName("Titulos") val titles: Int = 0,
+)
+
+@Serializable
+data class AwardEditionsView(
+    @SerialName("Premio") val award: String = "",
+    @SerialName("Descripcion") val description: String = "",
+    @SerialName("Ediciones") val editions: List<EditionSummary> = emptyList(),
+)
+
+@Serializable
+data class EditionSummary(
+    @SerialName("Edicion") val edition: String,
+    @SerialName("Titulos") val titles: Int = 0,
+    @SerialName("Ganadoras") val winners: Int = 0,
+)
+
+@Serializable
+data class AwardEditionView(
+    @SerialName("Premio") val award: String = "",
+    @SerialName("Edicion") val edition: String = "",
+    @SerialName("Descripcion") val description: String = "",
+    @SerialName("Categorias") val categories: List<String> = emptyList(),
+    @SerialName("Elementos") val items: List<NominatedItem> = emptyList(),
 )

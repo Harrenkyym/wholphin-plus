@@ -148,6 +148,13 @@ sealed class Destination(
     @Serializable
     data object Favorites : Destination(false)
 
+    /** Wholphin+: the awards view (award -> edition -> titles), from the server's awards plugin */
+    @Serializable
+    data class Awards(
+        val award: String? = null,
+        val edition: String? = null,
+    ) : Destination(false)
+
     @Serializable
     data object Discover : Destination(false)
 

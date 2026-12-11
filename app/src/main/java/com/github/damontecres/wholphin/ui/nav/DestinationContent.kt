@@ -208,14 +208,21 @@ fun DestinationContent(
 
                 BaseItemKind.COLLECTION_FOLDER -> {
                     LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    CollectionFolder(
+                    // Wholphin+: the "Premios" library opens the awards view (no collections)
+                    com.github.damontecres.wholphin.ui.detail.collection.AwardsLibraryOr(
                         preferences = preferences,
-                        destination = destination,
-                        collectionType = destination.collectionType,
-                        usePostersOverride = null,
-                        recursiveOverride = null,
+                        libraryId = destination.itemId,
                         modifier = modifier,
-                    )
+                    ) {
+                        CollectionFolder(
+                            preferences = preferences,
+                            destination = destination,
+                            collectionType = destination.collectionType,
+                            usePostersOverride = null,
+                            recursiveOverride = null,
+                            modifier = modifier,
+                        )
+                    }
                 }
 
                 BaseItemKind.FOLDER -> {
@@ -347,6 +354,15 @@ fun DestinationContent(
         is Destination.Slideshow -> {
             SlideshowPage(
                 slideshow = destination,
+            )
+        }
+
+        is Destination.Awards -> {
+            LaunchedEffect(Unit) { onClearBackdrop.invoke() }
+            com.github.damontecres.wholphin.ui.detail.collection.AwardsPage(
+                preferences = preferences,
+                destination = destination,
+                modifier = modifier,
             )
         }
 
