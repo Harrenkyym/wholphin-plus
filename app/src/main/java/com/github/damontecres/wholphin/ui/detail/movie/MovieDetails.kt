@@ -392,6 +392,7 @@ fun MovieDetailsContent(
                 item {
                     PersonRow(
                         people = people,
+                        extraCasts = com.github.damontecres.wholphin.ui.cards.rememberExtraCasts(movie.id),
                         onClick = {
                             position = PEOPLE_ROW
                             onClickPerson.invoke(it)

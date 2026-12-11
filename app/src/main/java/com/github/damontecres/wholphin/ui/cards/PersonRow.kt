@@ -35,6 +35,7 @@ fun PersonRow(
     modifier: Modifier = Modifier,
     @StringRes title: Int = R.string.people_title,
     onLongClick: ((Int, Person) -> Unit)? = null,
+    extraCasts: List<Pair<String, List<Person>>> = emptyList(),
 ) {
     // Wholphin+: "Reparto" (who acts) and "Equipo técnico" (direction, writing, production, music,
     // cinematography, editing...) as two rows, when there are both
@@ -63,7 +64,11 @@ fun PersonRow(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = modifier,
         ) {
-            PersonRowSection("Reparto", cast, people, onClick, onLongClick)
+            // Co-productions with another "original" cast (Klaus in Spanish): its own row after it
+            PersonRowSection(if (extraCasts.isEmpty()) "Reparto" else "Reparto original", cast, people, onClick, onLongClick)
+            extraCasts.forEach { (castTitle, castPeople) ->
+                PersonRowSection(castTitle, castPeople, castPeople, onClick, null)
+            }
             // Under each name only the job, in Spanish (TMDB's role text can be "Screenplay" or a
             // character); the jobs Jellyfin has no type for keep their role (already in Spanish)
             val crewShown =
