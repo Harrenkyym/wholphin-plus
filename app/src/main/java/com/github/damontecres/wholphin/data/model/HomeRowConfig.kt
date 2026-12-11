@@ -380,4 +380,6 @@ data class HeroSlide(
 data class HomeRowSeeAll(
     val type: String,
     val name: String,
+    /** For type "premio": the edition ("2027"), opened in the awards view */
+    val edition: String? = null,
 )

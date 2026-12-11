@@ -118,6 +118,13 @@ class HomeViewModel
 
         /** Opens what a row's "see all" card leads to; shows nothing if the server has no such item. */
         fun openSeeAll(seeAll: HomeRowSeeAll) {
+            // An award ("Globos de Oro" 2027): the awards view, not a collection
+            if (seeAll.type.equals("premio", ignoreCase = true)) {
+                navigationManager.navigateTo(
+                    com.github.damontecres.wholphin.ui.nav.Destination.Awards(award = seeAll.name, edition = seeAll.edition),
+                )
+                return
+            }
             viewModelScope.launch(ExceptionHandler()) {
                 homeDataService.resolveSeeAll(seeAll)?.let {
                     navigationManager.navigateTo(it.destination())
