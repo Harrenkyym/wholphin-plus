@@ -67,7 +67,7 @@ fun PersonRow(
             // Co-productions with another "original" cast (Klaus in Spanish): its own row after it
             PersonRowSection(if (extraCasts.isEmpty()) "Reparto" else "Reparto original", cast, people, onClick, onLongClick)
             extraCasts.forEach { (castTitle, castPeople) ->
-                PersonRowSection(castTitle, castPeople, castPeople, onClick, null)
+                PersonRowSection(castTitle, castPeople, castPeople, { if (it.id != NO_PAGE) onClick(it) }, null)
             }
             // Under each name only the job, in Spanish (TMDB's role text can be "Screenplay" or a
             // character); the jobs Jellyfin has no type for keep their role (already in Spanish)

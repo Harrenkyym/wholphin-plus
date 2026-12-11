@@ -55,6 +55,9 @@ private data class ExtraCastPersonDto(
     @SerialName("id") val id: String? = null,
 )
 
+/** Id of someone in another cast who has no page in Jellyfin: shown, but opens nothing */
+val NO_PAGE: UUID = UUID(0L, 0L)
+
 private fun toUuid(id: String): UUID? =
     runCatching {
         UUID.fromString(id.replace("-", "").replaceFirst(Regex("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})"), "$1-$2-$3-$4-$5"))
@@ -98,13 +101,15 @@ class ExtraCastsViewModel
                     dto.casts.mapNotNull { cast ->
                         val people =
                             cast.people.mapNotNull { p ->
-                                val pid = p.id?.let(::toUuid) ?: return@mapNotNull null
+                                // Someone without a page in Jellyfin (a dubbing actor) still shows, by name
+                                val pid = p.id?.let(::toUuid)
+                                if (p.name.isBlank()) return@mapNotNull null
                                 Person(
-                                    id = pid,
+                                    id = pid ?: NO_PAGE,
                                     name = p.name,
                                     role = p.role,
                                     type = PersonKind.ACTOR,
-                                    imageUrl = api.imageApi.getItemImageUrl(pid, ImageType.PRIMARY),
+                                    imageUrl = pid?.let { api.imageApi.getItemImageUrl(it, ImageType.PRIMARY) },
                                     favorite = false,
                                 )
                             }
