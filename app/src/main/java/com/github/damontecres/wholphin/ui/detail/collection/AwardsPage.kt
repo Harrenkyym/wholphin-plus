@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -337,7 +338,9 @@ private fun EditionGrid(
     // Header (half the screen at most): the edition, or the focused title as on the home page
     // (backdrop, logo, country, FA, genres | themes, short overview, direction and cast)
     LaunchedEffect(focused) { focused?.let(onFocus) }
-    Box(Modifier.height(230.dp).fillMaxWidth()) {
+    // Fixed height, the same for every title (Jaime 11-12): never more than half the screen, the
+    // logo always at the top; whatever does not fit is cut (the overview ends in "…")
+    Box(Modifier.height(230.dp).fillMaxWidth().clipToBounds()) {
         val item = focused
         if (item == null) {
             Column {
