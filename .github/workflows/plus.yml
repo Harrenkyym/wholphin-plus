@@ -44,7 +44,7 @@ jobs:
           git config user.name "wholphin-plus-ci"
           git config user.email "wholphin-plus-ci@users.noreply.github.com"
           git remote add upstream https://github.com/damontecres/Wholphin.git
-          git fetch --tags upstream main
+          git fetch --force --tags upstream main
           git fetch origin '+refs/heads/plus/*:refs/remotes/origin/plus/*'
           git checkout -B integracion upstream/main
           : > merged.txt
