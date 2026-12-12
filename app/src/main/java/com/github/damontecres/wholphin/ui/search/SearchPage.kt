@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusRequester
@@ -270,7 +272,7 @@ fun SearchPage(
             // Wholphin+: when the keyboard closes (also with the system's back), the box stops
             // typing, so the arrows move between buttons and results again
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            val imeVisible = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+            val imeVisible = WindowInsets.isImeVisible
             LaunchedEffect(imeVisible) { if (!imeVisible) isSearchActive = false }
             val textFieldFocusRequester = remember { FocusRequester() }
 
