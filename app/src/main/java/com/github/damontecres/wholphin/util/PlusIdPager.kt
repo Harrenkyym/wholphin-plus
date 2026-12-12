@@ -6,7 +6,6 @@ import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Long lists of ids (the results of the server's filter, a big theme) cannot go in one request:
@@ -15,7 +14,15 @@ import java.util.concurrent.ConcurrentHashMap
  * grid then asks the server only for the ids of the page it shows.
  */
 object PlusIdLists {
-    private val lists = ConcurrentHashMap<UUID, List<UUID>>()
+    // Only the last few lists are kept (each can hold thousands of ids): without a limit every
+    // filter or theme opened stayed in memory until the app closed
+    private const val KEEP = 12
+    private val lists =
+        java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<UUID, List<UUID>>(16, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<UUID, List<UUID>>?) = size > KEEP
+            },
+        )
 
     /** Lists up to this size still go in the request as they are */
     const val DIRECT_MAX = 150
