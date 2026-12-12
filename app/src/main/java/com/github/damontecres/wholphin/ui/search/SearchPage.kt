@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -697,11 +699,14 @@ fun SearchRowResult(
 ) {
     when (val r = result) {
         is SearchResult.Error -> {
+            // Wholphin+: rows still searching (or failed) can take the focus, so going down from
+            // the search box always moves, even when the server is slow
             SearchResultPlaceholder(
                 title = stringResource(title),
                 message = r.ex.localizedMessage ?: "Error occurred during search",
                 messageColor = MaterialTheme.colorScheme.error,
-                modifier = Modifier,
+                modifier = modifier.focusRequester(focusRequester),
+                takesFocus = true,
             )
         }
 
@@ -713,7 +718,8 @@ fun SearchRowResult(
             SearchResultPlaceholder(
                 title = stringResource(title),
                 message = stringResource(R.string.searching),
-                modifier = modifier,
+                modifier = modifier.focusRequester(focusRequester),
+                takesFocus = true,
             )
         }
 
@@ -762,10 +768,23 @@ fun SearchResultPlaceholder(
     message: String,
     modifier: Modifier = Modifier,
     messageColor: Color = MaterialTheme.colorScheme.onBackground,
+    takesFocus: Boolean = false,
 ) {
+    var focused by remember { mutableStateOf(false) }
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.padding(bottom = 32.dp),
+        modifier =
+            if (takesFocus) {
+                modifier
+                    .onFocusChanged { focused = it.isFocused }
+                    .focusable()
+                    .background(
+                        if (focused) MaterialTheme.colorScheme.onBackground.copy(alpha = .12f) else Color.Transparent,
+                        androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                    ).padding(start = 8.dp, top = 4.dp, end = 8.dp, bottom = 32.dp)
+            } else {
+                modifier.padding(bottom = 32.dp)
+            },
     ) {
         Text(
             text = title,
