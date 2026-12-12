@@ -153,7 +153,7 @@ fun SearchPage(
             }
 
             else -> {
-                delay(750.milliseconds)
+                delay(350.milliseconds) // Wholphin+: the server answers at once (was 750)
                 viewModel.search(query, combinedMode)
             }
         }

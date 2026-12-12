@@ -48,6 +48,69 @@ object PlusSearch {
         @SerialName("parecidas") val similar: SimilarDto? = null,
     )
 
+    @Serializable
+    data class Card(
+        @SerialName("Id") val id: String,
+        @SerialName("Name") val name: String = "",
+        @SerialName("Type") val type: String? = null,
+        @SerialName("ProductionYear") val year: Int? = null,
+        @SerialName("ChildCount") val childCount: Int? = null,
+    )
+
+    @Serializable
+    data class Full(
+        @SerialName("peliculas") val movies: List<Card> = emptyList(),
+        @SerialName("series") val series: List<Card> = emptyList(),
+        @SerialName("personas") val people: List<Card> = emptyList(),
+        @SerialName("colecciones") val collections: List<Card> = emptyList(),
+    )
+
+    /**
+     * Everything the search shows for movies, shows, people and collections, from the server's
+     * index in memory, with what each card needs (name, year): painted without asking Jellyfin,
+     * which on a busy server takes seconds. Null if the server can't do it.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    suspend fun full(
+        context: Context,
+        query: String,
+    ): Full? =
+        withContext(Dispatchers.IO) {
+            try {
+                val deps = EntryPointAccessors.fromApplication(context.applicationContext, Deps::class.java)
+                val base = deps.apiClient().baseUrl?.trimEnd('/') ?: return@withContext null
+                val url =
+                    "$base/wholphin/search".toHttpUrl().newBuilder()
+                        .addQueryParameter("q", query)
+                        .addQueryParameter("full", "1")
+                        .build()
+                deps.okHttpClient().newCall(Request(url)).execute().use { res ->
+                    if (res.isSuccessful) HomeSettingsService.jsonParser.decodeFromStream<Full>(res.body.byteStream()) else null
+                }
+            } catch (ex: Exception) {
+                Timber.w(ex, "Plus full search")
+                null
+            }
+        }
+
+    /** The card of a result, as Jellyfin would give it (images come by id) */
+    fun toItem(
+        card: Card,
+        type: BaseItemKind,
+    ): com.github.damontecres.wholphin.data.model.BaseItem? {
+        val id = card.id.toUUIDOrNull() ?: return null
+        return com.github.damontecres.wholphin.data.model.BaseItem(
+            org.jellyfin.sdk.model.api.BaseItemDto(
+                id = id,
+                type = type,
+                name = card.name,
+                productionYear = card.year,
+                childCount = card.childCount,
+            ),
+            false,
+        )
+    }
+
     /** Ids of the titles of that kind, best first; null if the server can't search */
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun ids(

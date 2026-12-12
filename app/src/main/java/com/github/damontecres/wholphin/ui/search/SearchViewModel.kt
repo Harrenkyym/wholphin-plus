@@ -215,13 +215,37 @@ class SearchViewModel
                     // (episodes, people, collections…, heavy for Jellyfin) only after them, so
                     // they don't slow down what is wanted most on a busy server
                     val types = state.value.includedSearchableTypes
-                    val firstTypes = types.filter { it == BaseItemKind.MOVIE || it == BaseItemKind.SERIES }
-                    val firstJobs = firstTypes.map { searchType(query, it) }
                     searchJobs +=
                         viewModelScope.launchIO {
+                            // 1) Movies, shows, people and collections at once from the server's
+                            //    index (no Jellyfin): the cards are painted right away
+                            val full = PlusSearch.full(context, query)
+                            if (currentQuery != query) return@launchIO
+                            val fromServer =
+                                if (full == null) {
+                                    emptySet()
+                                } else {
+                                    val rows =
+                                        mapOf(
+                                            BaseItemKind.MOVIE to full.movies,
+                                            BaseItemKind.SERIES to full.series,
+                                            BaseItemKind.PERSON to full.people,
+                                            BaseItemKind.BOX_SET to full.collections,
+                                        ).filterKeys { it in types }
+                                    rows.forEach { (type, cards) ->
+                                        _state.value.results[type] =
+                                            SearchResult.Success(cards.mapNotNull { PlusSearch.toItem(it, type) })
+                                    }
+                                    rows.keys
+                                }
+                            // 2) The rest (episodes, channels…) from Jellyfin, after: movies and
+                            //    shows first if the server could not answer
+                            val firstTypes =
+                                types.filter { it !in fromServer && (it == BaseItemKind.MOVIE || it == BaseItemKind.SERIES) }
+                            val firstJobs = firstTypes.map { searchType(query, it) }
                             kotlinx.coroutines.withTimeoutOrNull(5_000L) { firstJobs.forEach { it.join() } }
                             if (currentQuery != query) return@launchIO
-                            types.filter { it !in firstTypes }.forEach { searchType(query, it) }
+                            types.filter { it !in fromServer && it !in firstTypes }.forEach { searchType(query, it) }
                         }
                 }
                 searchSeerr(query)
