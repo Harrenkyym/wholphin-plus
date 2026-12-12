@@ -338,10 +338,14 @@ fun SearchPage(
                                     keyboardController?.hide()
                                     focusManager.moveFocus(if (event.key == Key.DirectionDown) FocusDirection.Down else FocusDirection.Up)
                                     true
-                                } else if (event.type == KeyEventType.KeyDown && !isSearchActive &&
+                                } else if (event.type == KeyEventType.KeyDown &&
                                     event.key in listOf(Key.DirectionLeft, Key.DirectionRight)
                                 ) {
-                                    // Not typing: left and right go to the buttons beside the box
+                                    // With the on-screen keyboard open its own window takes the
+                                    // arrows, so an arrow that reaches the box means it is closed:
+                                    // left and right go to the buttons beside the box
+                                    isSearchActive = false
+                                    keyboardController?.hide()
                                     focusManager.moveFocus(if (event.key == Key.DirectionLeft) FocusDirection.Left else FocusDirection.Right)
                                     true
                                 } else if (event.type == KeyEventType.KeyUp && isActivationKey && !isSearchActive) {
