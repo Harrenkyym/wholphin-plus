@@ -79,7 +79,6 @@ import com.github.damontecres.wholphin.util.ApiRequestPager
 import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.DiscoverRequestType
 import com.github.damontecres.wholphin.util.GetItemsRequestHandler
-import com.github.damontecres.wholphin.util.RowLoadingState
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -142,7 +141,7 @@ class PersonViewModel
                             state.copy(episodes = row)
                         }
                     } else {
-                        _state.update { it.copy(episodes = RowLoadingState.Success(emptyList())) }
+                        _state.update { it.copy(episodes = DataLoadingState.Success(emptyList())) }
                     }
                     viewModelScope.launchIO {
                         val results = seerrService.similar(person).orEmpty()
@@ -264,11 +263,11 @@ class PersonViewModel
         private fun fetchRow(
             itemId: UUID,
             type: BaseItemKind,
-            update: (PersonState, RowLoadingState) -> PersonState,
+            update: (PersonState, DataLoadingState<List<BaseItem?>>) -> PersonState,
         ) {
             viewModelScope.launchIO {
                 _state.update {
-                    update.invoke(it, RowLoadingState.Loading)
+                    update.invoke(it, DataLoadingState.Loading)
                 }
                 try {
                     val request =
@@ -290,12 +289,12 @@ class PersonViewModel
                             useSeriesForPrimary = false,
                         ).init()
                     _state.update {
-                        update.invoke(it, RowLoadingState.Success(pager))
+                        update.invoke(it, DataLoadingState.Success(pager))
                     }
                 } catch (ex: Exception) {
                     Timber.e(ex, "Error fetching $type for $itemId")
                     _state.update {
-                        update.invoke(it, RowLoadingState.Error(ex))
+                        update.invoke(it, DataLoadingState.Error(ex))
                     }
                 }
             }
@@ -330,7 +329,7 @@ data class PersonRoleRow(
 data class PersonState(
     val person: DataLoadingState<BaseItem> = DataLoadingState.Pending,
     val roleRows: List<PersonRoleRow> = emptyList(),
-    val episodes: RowLoadingState = RowLoadingState.Pending,
+    val episodes: DataLoadingState<List<BaseItem?>> = DataLoadingState.Pending,
     val discovered: List<DiscoverItem> = emptyList(),
     val discoverPerson: DiscoverItem? = null,
 )
@@ -439,7 +438,7 @@ fun PersonPageContent(
     birthPlace: String?,
     favorite: Boolean,
     roleRows: List<PersonRoleRow>,
-    episodes: RowLoadingState,
+    episodes: DataLoadingState<List<BaseItem?>>,
     discovered: List<DiscoverItem>,
     onClickItem: (Int, BaseItem) -> Unit,
     overviewOnClick: () -> Unit,
@@ -496,7 +495,7 @@ fun PersonPageContent(
             item { PersonAwards(personId = id, modifier = Modifier.fillMaxWidth()) }
         }
         itemsIndexed(roleRows) { i, role ->
-            val rowState = RowLoadingState.Success(role.items)
+            val rowState: DataLoadingState<List<BaseItem?>> = DataLoadingState.Success(role.items)
             LoadingRow(
                 title = rowTitle(role.label ?: stringResource(role.title), rowState),
                 state = rowState,
@@ -570,10 +569,10 @@ fun PersonPageContent(
 
 fun rowTitle(
     prefix: String,
-    state: RowLoadingState,
+    state: DataLoadingState<List<BaseItem?>>,
 ): String =
-    if (state is RowLoadingState.Success) {
-        "$prefix (${state.items.size})"
+    if (state is DataLoadingState.Success) {
+        "$prefix (${state.data.size})"
     } else {
         prefix
     }
