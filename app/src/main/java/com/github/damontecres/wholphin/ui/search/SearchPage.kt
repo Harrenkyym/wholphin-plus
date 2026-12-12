@@ -697,6 +697,26 @@ fun SearchRowResult(
         onLongClick: () -> Unit,
     ) -> Unit,
 ) {
+    // Wholphin+: when the row that has the focus changes ("Buscando…" -> results or error), the
+    // focus stays on it instead of jumping to the side menu
+    var focusedAt by remember { mutableStateOf(0L) }
+    var lostAt by remember { mutableStateOf(0L) }
+    val keepFocus =
+        Modifier.onFocusChanged {
+            if (it.hasFocus) {
+                focusedAt = System.currentTimeMillis()
+            } else if (focusedAt > lostAt) {
+                lostAt = System.currentTimeMillis()
+            }
+        }
+    LaunchedEffect(result::class) {
+        if (focusedAt > 0 && lostAt >= focusedAt && System.currentTimeMillis() - lostAt < 500) {
+            kotlinx.coroutines.delay(50)
+            focusRequester.tryRequestFocus()
+        }
+    }
+    @Suppress("NAME_SHADOWING")
+    val modifier = modifier.then(keepFocus)
     when (val r = result) {
         is SearchResult.Error -> {
             // Wholphin+: rows still searching (or failed) can take the focus, so going down from
