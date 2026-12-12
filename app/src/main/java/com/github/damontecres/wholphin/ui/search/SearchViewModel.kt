@@ -94,7 +94,7 @@ class SearchViewModel
 
         // Wholphin+: searches still running for an older text ("cli" while typing "clint") are
         // cancelled, and their results never replace those of the current text
-        private val searchJobs = mutableListOf<kotlinx.coroutines.Job>()
+        private val searchJobs = java.util.Collections.synchronizedList(mutableListOf<kotlinx.coroutines.Job>())
         private var combinedMode = false
 
         private val _programDialogState = MutableStateFlow(ProgramDialogState())
@@ -192,8 +192,10 @@ class SearchViewModel
             }
             currentQuery = query
             combinedMode = combined
-            searchJobs.forEach { it.cancel() }
-            searchJobs.clear()
+            synchronized(searchJobs) {
+                searchJobs.forEach { it.cancel() }
+                searchJobs.clear()
+            }
             if (query.isNotNullOrBlank()) {
                 _state.update {
                     it.copy(
@@ -209,9 +211,18 @@ class SearchViewModel
                 if (combined) {
                     searchCombined(query)
                 } else {
-                    state.value.includedSearchableTypes.forEach { type ->
-                        searchType(query, type)
-                    }
+                    // Wholphin+: movies and shows first (the server's search, instant); the rest
+                    // (episodes, people, collections…, heavy for Jellyfin) only after them, so
+                    // they don't slow down what is wanted most on a busy server
+                    val types = state.value.includedSearchableTypes
+                    val firstTypes = types.filter { it == BaseItemKind.MOVIE || it == BaseItemKind.SERIES }
+                    val firstJobs = firstTypes.map { searchType(query, it) }
+                    searchJobs +=
+                        viewModelScope.launchIO {
+                            kotlinx.coroutines.withTimeoutOrNull(5_000L) { firstJobs.forEach { it.join() } }
+                            if (currentQuery != query) return@launchIO
+                            types.filter { it !in firstTypes }.forEach { searchType(query, it) }
+                        }
                 }
                 searchSeerr(query)
             } else {
@@ -232,8 +243,8 @@ class SearchViewModel
         private fun searchType(
             query: String,
             type: BaseItemKind,
-        ) {
-            searchJobs += viewModelScope.launchIO {
+        ): kotlinx.coroutines.Job {
+            val job = viewModelScope.launchIO {
                 try {
                     val items: List<BaseItem> =
                         when (type) {
@@ -316,6 +327,8 @@ class SearchViewModel
                     _state.value.results[type] = SearchResult.Error(ex)
                 }
             }
+            searchJobs += job
+            return job
         }
 
         private fun searchCombined(query: String) {
