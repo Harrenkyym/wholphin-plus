@@ -322,7 +322,14 @@ fun SearchPage(
                             }.onPreviewKeyEvent { event ->
                                 val isActivationKey =
                                     event.key in listOf(Key.DirectionCenter, Key.Enter)
-                                if (event.type == KeyEventType.KeyUp && isActivationKey && !isSearchActive) {
+                                // Wholphin+: down (or up) always leaves the box, even while typing
+                                // or after the system closed the keyboard: the remote never gets stuck
+                                if (event.type == KeyEventType.KeyDown && event.key in listOf(Key.DirectionDown, Key.DirectionUp)) {
+                                    isSearchActive = false
+                                    keyboardController?.hide()
+                                    focusManager.moveFocus(if (event.key == Key.DirectionDown) FocusDirection.Down else FocusDirection.Up)
+                                    true
+                                } else if (event.type == KeyEventType.KeyUp && isActivationKey && !isSearchActive) {
                                     isSearchActive = true
                                     keyboardController?.show()
                                     true
