@@ -267,6 +267,11 @@ fun SearchPage(
         ) {
             var isSearchActive by remember { mutableStateOf(false) }
             var isTextFieldFocused by remember { mutableStateOf(false) }
+            // Wholphin+: when the keyboard closes (also with the system's back), the box stops
+            // typing, so the arrows move between buttons and results again
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            val imeVisible = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+            LaunchedEffect(imeVisible) { if (!imeVisible) isSearchActive = false }
             val textFieldFocusRequester = remember { FocusRequester() }
 
             BackHandler(isTextFieldFocused) {
@@ -330,6 +335,12 @@ fun SearchPage(
                                     isSearchActive = false
                                     keyboardController?.hide()
                                     focusManager.moveFocus(if (event.key == Key.DirectionDown) FocusDirection.Down else FocusDirection.Up)
+                                    true
+                                } else if (event.type == KeyEventType.KeyDown && !isSearchActive &&
+                                    event.key in listOf(Key.DirectionLeft, Key.DirectionRight)
+                                ) {
+                                    // Not typing: left and right go to the buttons beside the box
+                                    focusManager.moveFocus(if (event.key == Key.DirectionLeft) FocusDirection.Left else FocusDirection.Right)
                                     true
                                 } else if (event.type == KeyEventType.KeyUp && isActivationKey && !isSearchActive) {
                                     isSearchActive = true
