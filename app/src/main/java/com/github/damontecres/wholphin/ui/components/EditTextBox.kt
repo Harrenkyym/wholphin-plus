@@ -333,6 +333,9 @@ fun SearchEditTextBox(
         keyboardOptions =
             KeyboardOptions(
                 autoCorrectEnabled = false,
+                // Wholphin+: no suggestions/composing text. With them every letter deleted
+                // restarted the keyboard's input and holding delete removed only one letter
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
                 imeAction = ImeAction.Search,
             ),
         keyboardActions =
