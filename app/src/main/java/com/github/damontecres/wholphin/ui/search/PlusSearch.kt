@@ -59,6 +59,8 @@ object PlusSearch {
         @SerialName("SeriesId") val seriesId: String? = null,
         @SerialName("ParentIndexNumber") val season: Int? = null,
         @SerialName("IndexNumber") val episode: Int? = null,
+        /** The poster's tag: the app caches it and Jellyfin serves the thumbnail already made */
+        @SerialName("Tag") val tag: String? = null,
     )
 
     @Serializable
@@ -118,6 +120,7 @@ object PlusSearch {
                 seriesId = card.seriesId?.toUUIDOrNull(),
                 parentIndexNumber = card.season,
                 indexNumber = card.episode,
+                imageTags = card.tag?.let { mapOf(org.jellyfin.sdk.model.api.ImageType.PRIMARY to it) },
             ),
             false,
         )
