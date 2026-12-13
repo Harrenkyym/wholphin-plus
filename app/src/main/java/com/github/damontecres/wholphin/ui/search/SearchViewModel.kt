@@ -159,7 +159,6 @@ class SearchViewModel
         }
 
         private fun determineSearchableTypes(excludedSearchableTypes: List<BaseItemKind>): List<BaseItemKind> {
-            val tvAccess = serverRepository.currentUserDto?.tvAccess == true
             val searchableTypes =
                 allSearchableTypes.filter {
                     val excluded = excludedSearchableTypes.contains(it)
@@ -170,11 +169,13 @@ class SearchViewModel
                         BaseItemKind.PERSON -> !excluded
 
                         // Remove live tv search if user doesn't have access
+                        // Wholphin+: no live TV search: with no channels it only made the
+                        // server work on every letter (three slow searches each time)
                         BaseItemKind.TV_CHANNEL,
                         BaseItemKind.LIVE_TV_PROGRAM,
                         BaseItemKind.TV_PROGRAM,
                         BaseItemKind.PROGRAM,
-                        -> tvAccess && !excluded
+                        -> false
 
                         else -> hasLibrary && !excluded
                     }
@@ -231,11 +232,13 @@ class SearchViewModel
                                             BaseItemKind.SERIES to full.series,
                                             BaseItemKind.PERSON to full.people,
                                             BaseItemKind.BOX_SET to full.collections,
+                                            BaseItemKind.EPISODE to full.episodes,
                                         ).filterKeys { it in types }
                                     rows.forEach { (type, cards) ->
                                         _state.value.results[type] =
                                             SearchResult.Success(cards.mapNotNull { PlusSearch.toItem(it, type) })
                                     }
+                                    android.util.Log.i("PlusSearch", "painted '$query'")
                                     rows.keys
                                 }
                             // 2) The rest (episodes, channels…) from Jellyfin, after: movies and

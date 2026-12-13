@@ -55,6 +55,10 @@ object PlusSearch {
         @SerialName("Type") val type: String? = null,
         @SerialName("ProductionYear") val year: Int? = null,
         @SerialName("ChildCount") val childCount: Int? = null,
+        @SerialName("SeriesName") val seriesName: String? = null,
+        @SerialName("SeriesId") val seriesId: String? = null,
+        @SerialName("ParentIndexNumber") val season: Int? = null,
+        @SerialName("IndexNumber") val episode: Int? = null,
     )
 
     @Serializable
@@ -63,6 +67,7 @@ object PlusSearch {
         @SerialName("series") val series: List<Card> = emptyList(),
         @SerialName("personas") val people: List<Card> = emptyList(),
         @SerialName("colecciones") val collections: List<Card> = emptyList(),
+        @SerialName("episodios") val episodes: List<Card> = emptyList(),
     )
 
     /**
@@ -84,8 +89,11 @@ object PlusSearch {
                         .addQueryParameter("q", query)
                         .addQueryParameter("full", "1")
                         .build()
+                val t0 = System.currentTimeMillis()
                 deps.okHttpClient().newCall(Request(url)).execute().use { res ->
-                    if (res.isSuccessful) HomeSettingsService.jsonParser.decodeFromStream<Full>(res.body.byteStream()) else null
+                    val r = if (res.isSuccessful) HomeSettingsService.jsonParser.decodeFromStream<Full>(res.body.byteStream()) else null
+                    android.util.Log.i("PlusSearch", "full '$query' ${System.currentTimeMillis() - t0} ms")
+                    r
                 }
             } catch (ex: Exception) {
                 Timber.w(ex, "Plus full search")
@@ -106,6 +114,10 @@ object PlusSearch {
                 name = card.name,
                 productionYear = card.year,
                 childCount = card.childCount,
+                seriesName = card.seriesName,
+                seriesId = card.seriesId?.toUUIDOrNull(),
+                parentIndexNumber = card.season,
+                indexNumber = card.episode,
             ),
             false,
         )
