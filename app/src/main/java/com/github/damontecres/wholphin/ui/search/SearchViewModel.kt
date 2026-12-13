@@ -92,6 +92,39 @@ class SearchViewModel
 
         private var currentQuery: String? = null
 
+        // Wholphin+: the local index (every title, on the device) and what it last showed
+        @Volatile private var localIndex: List<PlusSearchIndex.Entry>? = null
+
+        @Volatile private var localQuery: String? = null
+        private var previousLocal: List<java.util.UUID> = emptyList()
+
+        /** Movies and shows for [query] from the local index, at once (milliseconds, no network) */
+        fun searchLocal(query: String) {
+            localQuery = query
+            viewModelScope.launchIO {
+                val idx = localIndex ?: PlusSearchIndex.load(context)?.also { localIndex = it } ?: return@launchIO
+                if (localQuery != query) return@launchIO
+                val found = PlusSearchIndex.match(idx, query, previousLocal)
+                if (localQuery != query) return@launchIO
+                previousLocal = found.map { it.id }
+                val types = state.value.includedSearchableTypes
+                if (query.isBlank()) return@launchIO
+                if (BaseItemKind.MOVIE in types) {
+                    _state.value.results[BaseItemKind.MOVIE] =
+                        SearchResult.Success(found.filter { it.type == BaseItemKind.MOVIE }.map { PlusSearchIndex.toItem(it) })
+                }
+                if (BaseItemKind.SERIES in types) {
+                    _state.value.results[BaseItemKind.SERIES] =
+                        SearchResult.Success(found.filter { it.type == BaseItemKind.SERIES }.map { PlusSearchIndex.toItem(it) })
+                }
+            }
+        }
+
+        private fun hasLocal(type: BaseItemKind): Boolean =
+            localIndex != null &&
+                (type == BaseItemKind.MOVIE || type == BaseItemKind.SERIES) &&
+                (_state.value.results[type] as? SearchResult.Success)?.items?.isNotEmpty() == true
+
         // Wholphin+: searches still running for an older text ("cli" while typing "clint") are
         // cancelled, and their results never replace those of the current text
         private val searchJobs = java.util.Collections.synchronizedList(mutableListOf<kotlinx.coroutines.Job>())
@@ -202,8 +235,10 @@ class SearchViewModel
                     it.copy(
                         results =
                             SnapshotStateMap<BaseItemKind, SearchResult>().apply {
-                                it.includedSearchableTypes.forEach {
-                                    put(it, SearchResult.Searching)
+                                it.includedSearchableTypes.forEach { t ->
+                                    // what the local index already shows stays (no flicker)
+                                    val keep = it.results[t].takeIf { r -> hasLocal(t) && r is SearchResult.Success }
+                                    put(t, keep ?: SearchResult.Searching)
                                 }
                             },
                         combinedResults = SearchResult.Searching,
@@ -235,8 +270,17 @@ class SearchViewModel
                                             BaseItemKind.EPISODE to full.episodes,
                                         ).filterKeys { it in types }
                                     rows.forEach { (type, cards) ->
-                                        _state.value.results[type] =
-                                            SearchResult.Success(cards.mapNotNull { PlusSearch.toItem(it, type) })
+                                        val items = cards.mapNotNull { PlusSearch.toItem(it, type) }
+                                        val shown = (_state.value.results[type] as? SearchResult.Success)?.items.orEmpty()
+                                        if (hasLocal(type)) {
+                                            // The local index already shows them: only what it lacks
+                                            // (just added to the server) goes after, nothing moves
+                                            val ids = shown.mapNotNull { it?.id }.toSet()
+                                            val extra = items.filter { it.id !in ids && cards.any { c -> c.isNew && c.id.replace("-", "") == it.id.toString().replace("-", "") } }
+                                            if (extra.isNotEmpty()) _state.value.results[type] = SearchResult.Success(shown + extra)
+                                        } else {
+                                            _state.value.results[type] = SearchResult.Success(items)
+                                        }
                                     }
                                     android.util.Log.i("PlusSearch", "painted '$query'")
                                     rows.keys

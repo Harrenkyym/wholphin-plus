@@ -147,6 +147,8 @@ fun SearchPage(
     }
 
     LaunchedEffect(query, combinedMode) {
+        // Wholphin+: movies and shows from the local index with every letter, at once
+        if (!combinedMode) viewModel.searchLocal(query)
         when {
             immediateSearchQuery == query -> {
                 immediateSearchQuery = null

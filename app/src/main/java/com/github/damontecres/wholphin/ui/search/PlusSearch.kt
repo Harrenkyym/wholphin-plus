@@ -61,6 +61,8 @@ object PlusSearch {
         @SerialName("IndexNumber") val episode: Int? = null,
         /** The poster's tag: the app caches it and Jellyfin serves the thumbnail already made */
         @SerialName("Tag") val tag: String? = null,
+        /** Just added to the server (not yet in the local index) */
+        @SerialName("Nuevo") val isNew: Boolean = false,
     )
 
     @Serializable
