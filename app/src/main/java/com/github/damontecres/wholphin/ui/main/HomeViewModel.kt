@@ -204,7 +204,9 @@ class HomeViewModel
                     )
                 }
 
-                val semaphore = Semaphore(4)
+                // Wholphin+: 8 at once (the server answers each row in ~0.1 s; 4 left rows queued
+                // behind the slow «Seguir viendo»)
+                val semaphore = Semaphore(8)
 
                 coroutineScope {
                     val deferred =
@@ -269,6 +271,10 @@ class HomeViewModel
                                 }
                             Timber.v("Got row data index=%s", rowIndex)
                             remaining.removeIf { it.index == rowIndex }
+                            // Wholphin+: a row that comes back the same as what is on screen is not
+                            // replaced (replacing it redrew the row and reloaded its images: the
+                            // home page "jumped" row after row while refreshing)
+                            if (plusSameRow(_state.value.homeRows.getOrNull(rowIndex), rowData)) continue
                             _state.update { state ->
                                 val newRows =
                                     state.homeRows.toMutableList().apply {
@@ -408,3 +414,19 @@ private fun isWatchingRow(row: HomeRowConfig) =
     row is HomeRowConfig.ContinueWatching ||
         row is HomeRowConfig.NextUp ||
         row is HomeRowConfig.ContinueWatchingCombined
+
+/** Wholphin+: same titles, in the same order, with the same watched state and progress */
+internal fun plusSameRow(
+    old: HomeRowLoadingState?,
+    new: HomeRowLoadingState,
+): Boolean {
+    if (old !is HomeRowLoadingState.Success || new !is HomeRowLoadingState.Success) return false
+    if (old.items.size != new.items.size || old.showViewMore != new.showViewMore) return false
+    return old.items.zip(new.items).all { (a, b) ->
+        a?.id == b?.id &&
+            a?.data?.userData?.played == b?.data?.userData?.played &&
+            a?.data?.userData?.playbackPositionTicks == b?.data?.userData?.playbackPositionTicks &&
+            a?.data?.userData?.isFavorite == b?.data?.userData?.isFavorite &&
+            a?.data?.imageTags == b?.data?.imageTags
+    }
+}
