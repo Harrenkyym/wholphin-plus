@@ -401,32 +401,34 @@ class HomeDataService
                             fields = HomeItemFieldsBoxSets,
                         )
                     val ids = row.filter.ids.orEmpty()
-                    if (ids.size > PLUS_IDS_PER_REQUEST) {
-                        // Wholphin+: too many ids for one address: asked in parts, kept in order
-                        val byId =
-                            ids
-                                .take(limit)
-                                .chunked(PLUS_IDS_PER_REQUEST)
-                                .flatMap { part ->
-                                    GetItemsRequestHandler
-                                        .execute(api, request.copy(ids = part, limit = part.size))
-                                        .content.items
-                                }.associateBy { it.id }
-                        ids.mapNotNull { id -> byId[id]?.let { BaseItem(it, row.viewOptions.useSeries) } }
-                    } else if (usePaging) {
-                        ApiRequestPager(
-                            api,
-                            request,
-                            GetItemsRequestHandler,
-                            scope,
-                            useSeriesForPrimary = row.viewOptions.useSeries,
-                        ).init()
-                    } else {
-                        GetItemsRequestHandler
-                            .execute(api, request)
-                            .content.items
-                            .map { BaseItem(it, row.viewOptions.useSeries) }
-                    }.let {
+                    val found: List<BaseItem?> =
+                        if (ids.size > PLUS_IDS_PER_REQUEST) {
+                            // Wholphin+: too many ids for one address: asked in parts, kept in order
+                            val byId =
+                                ids
+                                    .take(limit)
+                                    .chunked(PLUS_IDS_PER_REQUEST)
+                                    .flatMap { part ->
+                                        GetItemsRequestHandler
+                                            .execute(api, request.copy(ids = part, limit = part.size))
+                                            .content.items
+                                    }.associateBy { it.id }
+                            ids.mapNotNull { id -> byId[id]?.let { BaseItem(it, row.viewOptions.useSeries) } }
+                        } else if (usePaging) {
+                            ApiRequestPager(
+                                api,
+                                request,
+                                GetItemsRequestHandler,
+                                scope,
+                                useSeriesForPrimary = row.viewOptions.useSeries,
+                            ).init()
+                        } else {
+                            GetItemsRequestHandler
+                                .execute(api, request)
+                                .content.items
+                                .map { BaseItem(it, row.viewOptions.useSeries) }
+                        }
+                    found.let {
                         Success(
                             StringStringProvider(row.title),
                             it,
