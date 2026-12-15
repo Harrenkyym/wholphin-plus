@@ -332,9 +332,13 @@ fun HomePageContent(
                     firstFocused = true
                 } else {
                     // Waiting for the first home row to load, then focus on it
+                    // Wholphin+: never past a row still loading. The saved home page has yesterday's rows:
+                    // today's hero is still on its way and the page opened halfway down, focus lost
                     homeRows
                         .indexOfFirstOrNull { it is HomeRowLoadingState.Success && it.items.isNotEmpty() }
-                        ?.let {
+                        ?.takeIf { first ->
+                            homeRows.take(first).none { it is HomeRowLoadingState.Loading || it is HomeRowLoadingState.Pending }
+                        }?.let {
                             rowFocusRequesters[it].tryRequestFocus()
                             firstFocused = true
                             delay(50)
@@ -631,6 +635,8 @@ fun HomePageHeader(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
+                        // It gives way: direction and cast below are always whole
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
                 PlusCrewLine(info.crew["direccion"].orEmpty(), info.cast)
