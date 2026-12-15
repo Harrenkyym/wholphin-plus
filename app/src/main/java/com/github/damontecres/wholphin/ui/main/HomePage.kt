@@ -37,7 +37,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -85,7 +84,6 @@ import com.github.damontecres.wholphin.ui.playback.playable
 import com.github.damontecres.wholphin.ui.playback.scale
 import com.github.damontecres.wholphin.ui.rememberPosition
 import com.github.damontecres.wholphin.ui.tryRequestFocus
-import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.util.HomeRowLoadingState
 import com.github.damontecres.wholphin.util.LoadingState
 import kotlinx.coroutines.delay
@@ -374,30 +372,30 @@ fun HomePageContent(
                 (homeRows.getOrNull(position.row) as? HomeRowLoadingState.Success)?.viewOptions?.hero == true
             // Leaving the hero downwards: the header comes back and the focused row goes right under
             // it, like the original home page (the hero doesn't stay half on screen)
+            //
+            // Every other move between rows goes to the row's own start, its title. It used to leave a
+            // fixed 50 dp above the cards, and a title taller than that (two lines, or with the
+            // statuette) was cut in half
             var wasHero by remember { mutableStateOf(false) }
-            LaunchedEffect(heroFocused) {
-                if (wasHero && !heroFocused && currentPosition.row >= 0) {
-                    listState.scrollToItem(currentPosition.row)
-                }
+            LaunchedEffect(position.row, heroFocused) {
+                val fromHero = wasHero
                 wasHero = heroFocused
+                if (heroFocused || position.row < 0) return@LaunchedEffect
+                if (fromHero) {
+                    listState.scrollToItem(position.row)
+                } else {
+                    listState.animateScrollToItem(position.row)
+                }
             }
             if (!heroFocused) {
                 headerComposable.invoke(focusedItem)
             }
 
-            val density = LocalDensity.current
-            val spaceAbovePx =
-                remember(density) {
-                    with(density) {
-                        // The size of the row titles & spacing
-                        50.dp.toPx()
-                    }
-                }
             val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
             CompositionLocalProvider(
-                // While the hero has focus the page stays at its top: moving between its buttons must
-                // not scroll it away (that hid the logo and overview)
-                LocalBringIntoViewSpec provides if (heroFocused) HeroNoScrollSpec else ScrollToTopBringIntoViewSpec(spaceAbovePx),
+                // The page only scrolls from the effect above: with the hero focused it stays at its top
+                // (moving between its buttons must not scroll it away), and on any other row, at its title
+                LocalBringIntoViewSpec provides HeroNoScrollSpec,
             ) {
                 LazyColumn(
                     state = listState,
