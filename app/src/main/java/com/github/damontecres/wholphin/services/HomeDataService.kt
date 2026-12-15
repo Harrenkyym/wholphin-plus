@@ -70,6 +70,8 @@ import java.time.LocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val PLUS_IDS_PER_REQUEST = 60
+
 @OptIn(ExperimentalSerializationApi::class)
 @Singleton
 class HomeDataService
@@ -398,7 +400,20 @@ class HomeDataService
                             limit = limit,
                             fields = HomeItemFieldsBoxSets,
                         )
-                    if (usePaging) {
+                    val ids = row.filter.ids.orEmpty()
+                    if (ids.size > PLUS_IDS_PER_REQUEST) {
+                        // Wholphin+: too many ids for one address: asked in parts, kept in order
+                        val byId =
+                            ids
+                                .take(limit)
+                                .chunked(PLUS_IDS_PER_REQUEST)
+                                .flatMap { part ->
+                                    GetItemsRequestHandler
+                                        .execute(api, request.copy(ids = part, limit = part.size))
+                                        .content.items
+                                }.associateBy { it.id }
+                        ids.mapNotNull { id -> byId[id]?.let { BaseItem(it, row.viewOptions.useSeries) } }
+                    } else if (usePaging) {
                         ApiRequestPager(
                             api,
                             request,

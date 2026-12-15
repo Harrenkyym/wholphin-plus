@@ -125,6 +125,20 @@ class HomeViewModel
                 )
                 return
             }
+            // The server sent the list itself: a grid with exactly those titles, in that order
+            if (!seeAll.ids.isNullOrEmpty()) {
+                navigationManager.navigateTo(
+                    com.github.damontecres.wholphin.ui.nav.Destination.MoreHomeRow(
+                        com.github.damontecres.wholphin.ui.util.StringStringProvider(seeAll.name),
+                        com.github.damontecres.wholphin.data.model.HomeRowConfig.GetItems(
+                            seeAll.name,
+                            com.github.damontecres.wholphin.data.model.HomeGetItemsFilter(ids = seeAll.ids),
+                        ),
+                        0,
+                    ),
+                )
+                return
+            }
             viewModelScope.launch(ExceptionHandler()) {
                 homeDataService.resolveSeeAll(seeAll)?.let {
                     navigationManager.navigateTo(it.destination())

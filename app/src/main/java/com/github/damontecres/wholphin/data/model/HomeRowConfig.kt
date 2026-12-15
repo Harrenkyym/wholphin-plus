@@ -382,4 +382,6 @@ data class HomeRowSeeAll(
     val name: String,
     /** For type "premio": the edition ("2027"), opened in the awards view */
     val edition: String? = null,
+    /** The whole list, in order (today's trends, then the rest): shown as is, instead of a collection */
+    val ids: List<@Serializable(UUIDSerializer::class) UUID>? = null,
 )
