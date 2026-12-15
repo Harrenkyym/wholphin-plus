@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalContext
@@ -392,6 +394,12 @@ fun HomePageContent(
             }
 
             val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
+            // Every row is at least as tall as the list, so the next row's title never shows half cut at
+            // the bottom of the screen: only the focused row and its title are there. Not with the hero
+            // focused, where the first row peeks below it on purpose
+            var listHeightPx by remember { mutableStateOf(0) }
+            val minRowHeight =
+                if (heroFocused) 0.dp else with(androidx.compose.ui.platform.LocalDensity.current) { listHeightPx.toDp() }
             CompositionLocalProvider(
                 // The page only scrolls from the effect above: with the hero focused it stays at its top
                 // (moving between its buttons must not scroll it away), and on any other row, at its title
@@ -406,12 +414,14 @@ fun HomePageContent(
                         ),
                     modifier =
                         Modifier
+                            .onSizeChanged { listHeightPx = it.height }
                             .focusRestorer(),
                 ) {
                     itemsIndexed(homeRows) { rowIndex, row ->
                         val rowModifier =
                             Modifier
                                 .animateItem(placementSpec = null)
+                                .heightIn(min = minRowHeight)
                                 .padding(bottom = 8.dp)
                         CompositionLocalProvider(
                             LocalBringIntoViewSpec provides defaultBringIntoViewSpec,
