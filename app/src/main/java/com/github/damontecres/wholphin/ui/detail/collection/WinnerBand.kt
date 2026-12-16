@@ -12,8 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -123,30 +125,67 @@ fun rememberCollectionWinners(collectionId: UUID): CollectionWinners {
     return winners
 }
 
-/** A diagonal band in the top-left corner of a poster, e.g. "WINNER". Only used inside award collections. */
+/**
+ * A diagonal band across the top-left corner of a poster, e.g. "GANADORA". Meant for [GridCard]'s
+ * overlay, so it is part of the poster and grows with it. Every size comes from the poster's width
+ * and the text is made to fit between the two edges: the whole word is always readable.
+ */
 @Composable
 fun BoxScope.WinnerBand(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.matchParentSize().clipToBounds()) {
-        Text(
-            text = text,
-            color = Color(0xFF1A1A1A),
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-            letterSpacing = 1.sp,
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .align(Alignment.TopStart)
-                    .offset(x = (-34).dp, y = 18.dp)
-                    .rotate(-45f)
-                    .width(130.dp)
-                    .background(Color(0xFFD4AF37))
-                    .padding(vertical = 3.dp),
-        )
-    }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.Spacer(
+        modifier =
+            modifier
+                .matchParentSize()
+                .clipToBounds()
+                .drawWithCache {
+                    // The band's middle line goes from the left edge (0, side) to the top edge (side, 0)
+                    val side = size.width * 0.74f
+                    val thick = size.width * 0.16f
+                    // Where the word fits: the band's length less the corners the poster's edges cut off
+                    val room = side * 1.4142f - thick * 1.5f
+
+                    fun measure(px: Float) =
+                        measurer.measure(
+                            text,
+                            androidx.compose.ui.text.TextStyle(
+                                color = Color(0xFF1A1A1A),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = px.toSp(),
+                                letterSpacing = (px * 0.05f).toSp(),
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    var px = thick * 0.68f
+                    var word = measure(px)
+                    if (word.size.width > room) {
+                        px *= room / word.size.width
+                        word = measure(px)
+                    }
+                    val middle = androidx.compose.ui.geometry.Offset(side / 2, side / 2)
+                    onDrawBehind {
+                        rotate(-45f, middle) {
+                            drawRect(
+                                Color(0xFFD4AF37),
+                                topLeft = androidx.compose.ui.geometry.Offset(middle.x - side, middle.y - thick / 2),
+                                size = androidx.compose.ui.geometry.Size(side * 2, thick),
+                            )
+                            drawText(
+                                word,
+                                topLeft =
+                                    androidx.compose.ui.geometry.Offset(
+                                        middle.x - word.size.width / 2f,
+                                        middle.y - word.size.height / 2f,
+                                    ),
+                            )
+                        }
+                    }
+                },
+    )
 }
 
 /** Under a poster in an award edition collection: its categories, won ones in gold with a star */

@@ -402,10 +402,8 @@ private fun EditionGrid(
                         showTitle = true,
                         fillWidth = widthPx,
                         modifier = mod,
+                        overlay = { if (shownWinners.isWinner(item?.id)) WinnerBand(shownWinners.text) },
                     )
-                    if (shownWinners.isWinner(item?.id)) {
-                        WinnerBand(shownWinners.text)
-                    }
                 }
                 NominationsText(winners.categoriesOf(item?.id))
             }

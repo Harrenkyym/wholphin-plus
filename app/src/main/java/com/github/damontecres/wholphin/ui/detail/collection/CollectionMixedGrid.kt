@@ -76,10 +76,8 @@ fun CollectionMixedGrid(
                                 showTitle = cardViewOptions.showTitles,
                                 fillWidth = widthPx,
                                 modifier = mod,
+                                overlay = { if (winners.isWinner(item?.id)) WinnerBand(winners.text) },
                             )
-                            if (winners.isWinner(item?.id)) {
-                                WinnerBand(winners.text)
-                            }
                         }
                         NominationsText(winners.categoriesOf(item?.id))
                     }

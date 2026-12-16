@@ -50,6 +50,8 @@ fun GridCard(
     showTitle: Boolean = true,
     fillWidth: Int? = null,
     fillHeight: Int? = null,
+    /** Drawn over the poster, inside the card: it grows with it when focused */
+    overlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
 ) {
     val dto = item?.data
     val focused by interactionSource.collectIsFocusedAsState()
@@ -83,6 +85,7 @@ fun GridCard(
                     containerColor = Color.Transparent,
                 ),
         ) {
+            androidx.compose.foundation.layout.Box {
             ItemCardImage(
                 item = item,
                 imageType = imageType.imageType,
@@ -104,6 +107,8 @@ fun GridCard(
                         .aspectRatio(imageAspectRatio.coerceAtLeast(AspectRatios.MIN))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
             )
+            overlay?.invoke(this)
+            }
         }
         AnimatedVisibility(showTitle) {
             SlidingCardText(focused) {
