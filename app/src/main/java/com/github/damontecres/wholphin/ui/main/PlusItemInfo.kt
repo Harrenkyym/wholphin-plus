@@ -157,9 +157,15 @@ fun PlusInfoTop(
     if (genresThemes.isNotBlank()) {
         Text(genresThemes, style = MaterialTheme.typography.bodyMedium)
     }
-    if (onlyOriginal) PlusOnlyOriginalBadge()
-    highlight?.takeIf { it.isNotBlank() }?.let {
-        Text("🏆 $it", style = MaterialTheme.typography.titleSmall, color = Gold, fontWeight = FontWeight.Bold)
+    // On one line: each on its own left no room for the overview (it was cut in half)
+    androidx.compose.foundation.layout.Row(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        if (onlyOriginal) PlusOnlyOriginalBadge()
+        highlight?.takeIf { it.isNotBlank() }?.let {
+            Text("🏆 $it", style = MaterialTheme.typography.titleSmall, color = Gold, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

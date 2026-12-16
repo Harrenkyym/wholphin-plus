@@ -143,9 +143,10 @@ fun HomePage(
                 position = RowColumn(-1, -1)
             }
             // And the server is asked for its page again when opening, and every 10 minutes
+            val refreshScope = androidx.compose.runtime.rememberCoroutineScope()
             LifecycleStartEffect(opened) {
                 val job =
-                    lifecycleScope.launch {
+                    refreshScope.launch {
                         while (true) {
                             viewModel.refreshFromServer()
                             delay(10 * 60_000L)
