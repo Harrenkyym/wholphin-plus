@@ -146,6 +146,14 @@ class HomeViewModel
             }
         }
 
+        private var refreshJob: Job? = null
+
+        /** Wholphin+: the server's home page may have changed (new day, nominations, texts) */
+        fun refreshFromServer() {
+            if (refreshJob?.isActive == true) return
+            refreshJob = viewModelScope.launchIO { homeSettingsService.refreshFromPlugin() }
+        }
+
         fun init() {
             viewModelScope.launchIO {
                 Timber.d("init HomeViewModel")
@@ -191,8 +199,15 @@ class HomeViewModel
                     state.loadingState == LoadingState.Success && state.settings == settings
                 // Wholphin+: on opening, the home page saved last time is painted at once and
                 // then refreshed row by row in the background (as a refresh does)
+                // Wholphin+: another page from the server while one is on screen: the old one stays until
+                // every new row is here, then they change at once (no holes, the focus doesn't jump)
+                val swap =
+                    !refreshing &&
+                        state.loadingState == LoadingState.Success &&
+                        state.settings.userId == settings.userId &&
+                        state.homeRows.any { it is HomeRowLoadingState.Success && it.items.isNotEmpty() }
                 val cachedRows =
-                    if (refreshing) null else PlusHomeCache.load(context, userDto.id, settings)
+                    if (refreshing || swap) null else PlusHomeCache.load(context, userDto.id, settings)
                 val refresh = refreshing || cachedRows != null
                 Timber.v(
                     "refresh=%s, state.loadingState=%s, %s rows",
@@ -200,7 +215,9 @@ class HomeViewModel
                     state.loadingState,
                     settings.rows.size,
                 )
-                _state.update {
+                if (swap) {
+                    _state.update { it.copy(refreshState = LoadingState.Loading) }
+                } else _state.update {
                     it.copy(
                         loadingState = if (refresh) LoadingState.Success else LoadingState.Loading,
                         refreshState = LoadingState.Loading,
@@ -237,7 +254,7 @@ class HomeViewModel
                                                 userDto = userDto,
                                                 libraries = libraries,
                                                 limit = prefs.maxItemsPerRow,
-                                                isRefresh = refresh,
+                                                isRefresh = refresh || swap,
                                             )
                                         } catch (ex: CancellationException) {
                                             throw ex
@@ -312,6 +329,7 @@ class HomeViewModel
                             it.copy(
                                 loadingState = LoadingState.Success,
                                 refreshState = LoadingState.Success,
+                                settings = settings,
                                 homeRows = rows,
                             )
                         }
@@ -436,6 +454,8 @@ internal fun plusSameRow(
 ): Boolean {
     if (old !is HomeRowLoadingState.Success || new !is HomeRowLoadingState.Success) return false
     if (old.items.size != new.items.size || old.showViewMore != new.showViewMore) return false
+    // The hero's texts live here: same titles with a new phrase is a different row
+    if (old.viewOptions != new.viewOptions || old.title != new.title) return false
     return old.items.zip(new.items).all { (a, b) ->
         a?.id == b?.id &&
             a?.data?.userData?.played == b?.data?.userData?.played &&

@@ -47,6 +47,27 @@ object PlusStartup {
     fun homeLoaded() {
         ready.value = true
     }
+
+    /** Different each time Android starts the app from scratch */
+    private val process = java.util.UUID.randomUUID().toString()
+
+    /** Changes each time the app is opened: the home page then starts on its hero again */
+    val opened = MutableStateFlow(process)
+
+    @Volatile private var leftAt = 0L
+
+    /** Away this long counts as opening the app again (not a blink through another screen) */
+    private const val AWAY_MILLIS = 30_000L
+
+    fun left() {
+        leftAt = android.os.SystemClock.elapsedRealtime()
+    }
+
+    /** Back on screen; [onHome]: with the home page in front (not a movie's page left open) */
+    fun back(onHome: Boolean) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (onHome && leftAt > 0 && now - leftAt > AWAY_MILLIS) opened.value = "$process-$now"
+    }
 }
 
 @Composable

@@ -134,6 +134,26 @@ fun HomePage(
             val playlistState by playlistViewModel.playlistState.collectAsState()
             var position by rememberPosition()
 
+            // Wholphin+: opening the app always starts on the hero. The place where the page was left is
+            // only kept when coming back from another page of the app
+            val opened by PlusStartup.opened.collectAsState()
+            var seenOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+            if (seenOpen != opened) {
+                seenOpen = opened
+                position = RowColumn(-1, -1)
+            }
+            // And the server is asked for its page again when opening, and every 10 minutes
+            LifecycleStartEffect(opened) {
+                val job =
+                    lifecycleScope.launch {
+                        while (true) {
+                            viewModel.refreshFromServer()
+                            delay(10 * 60_000L)
+                        }
+                    }
+                onStopOrDispose { job.cancel() }
+            }
+
             val onFocusPosition = remember { { it: RowColumn -> position = it } }
             val currentHomePrefs by rememberUpdatedState(preferences.appPreferences.homePagePreferences)
             val onClickItem =
@@ -234,6 +254,7 @@ fun HomePage(
                 showLogo = preferences.appPreferences.interfacePreferences.showLogos,
                 showViewMore = true,
                 onClickViewMore = onClickViewMore,
+                openKey = opened,
                 modifier = modifier,
             )
             overviewDialog?.let { info ->
@@ -307,6 +328,8 @@ fun HomePageContent(
         )
     },
     onClickViewMore: (RowColumn, HomeRowLoadingState.Success) -> Unit = { _, _ -> },
+    /** A new value makes the page start from the top again */
+    openKey: String = "",
 ) {
     val focusedItem =
         remember(homeRows, position) {
@@ -317,16 +340,19 @@ fun HomePageContent(
 
     val rowFocusRequesters = remember(homeRows.size) { List(homeRows.size) { FocusRequester() } }
     val heroScope = androidx.compose.runtime.rememberCoroutineScope()
-    var firstFocused by remember { mutableStateOf(false) }
+    var firstFocused by remember(openKey) { mutableStateOf(false) }
+    // Decided once: while the first row loads the focus may land on any other by itself, and that must
+    // not count as the place to go back to (the page opened on the Christmas row)
+    val startAtTop = remember(openKey) { position.row < 0 }
 
     val currentPosition by rememberUpdatedState(position)
     val currentOnFocusPosition by rememberUpdatedState(onFocusPosition)
     val currentOnClickPlay by rememberUpdatedState(onClickPlay)
 
     if (takeFocus) {
-        LaunchedEffect(homeRows) {
+        LaunchedEffect(homeRows, openKey) {
             if (!firstFocused && homeRows.isNotEmpty()) {
-                if (position.row >= 0) {
+                if (!startAtTop && position.row >= 0) {
                     val index = position.row.coerceIn(0, rowFocusRequesters.lastIndex)
                     rowFocusRequesters.getOrNull(index)?.tryRequestFocus()
                     firstFocused = true
@@ -339,10 +365,14 @@ fun HomePageContent(
                         ?.takeIf { first ->
                             homeRows.take(first).none { it is HomeRowLoadingState.Loading || it is HomeRowLoadingState.Pending }
                         }?.let {
-                            rowFocusRequesters[it].tryRequestFocus()
+                            // The row must be on screen to take the focus; asked until it really has it
+                            for (attempt in 1..20) {
+                                listState.scrollToItem(it)
+                                rowFocusRequesters.getOrNull(it)?.tryRequestFocus()
+                                delay(60)
+                                if (currentPosition.row == it) break
+                            }
                             firstFocused = true
-                            delay(50)
-                            listState.scrollToItem(it)
                         }
                 }
             }

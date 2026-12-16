@@ -332,6 +332,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         Timber.d("onStop")
+        com.github.damontecres.wholphin.ui.main.PlusStartup.left()
         screensaverService.stop(true)
         tvProviderSchedulerService.launchOneTimeRefresh()
     }
@@ -344,6 +345,9 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Timber.d("onStart")
+        com.github.damontecres.wholphin.ui.main.PlusStartup.back(
+            onHome = navigationManager.backStack.lastOrNull() is com.github.damontecres.wholphin.ui.nav.Destination.Home,
+        )
 
         lifecycleScope.launchDefault {
             val appPreferences = userPreferencesDataStore.data.first()

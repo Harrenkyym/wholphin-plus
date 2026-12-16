@@ -253,6 +253,27 @@ class HomeSettingsService
         }
 
         /**
+         * Wholphin+: asks the server for its home page again and uses it if it changed. It was only
+         * read when the user signed in, so an app left open showed the same page (and texts) all day.
+         */
+        suspend fun refreshFromPlugin() {
+            val current = currentSettings.value
+            if (current == HomePageResolvedSettings.EMPTY || current.source != HomePageSettingsSource.PLUGIN) return
+            val fresh =
+                try {
+                    fetchSettingsFor(current.userId, HomePageSettingsSource.PLUGIN)
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Could not refresh the server's home page")
+                    null
+                } ?: return
+            if (fresh.rows.isEmpty() || fresh == current) return
+            Timber.i("The server's home page changed")
+            currentSettings.compareAndSet(current, fresh)
+        }
+
+        /**
          * Tries to load settings from local->server->plugin
          */
         private suspend fun loadInOrder(userId: UUID): Pair<HomePageSettingsSource, HomePageSettings?> {
