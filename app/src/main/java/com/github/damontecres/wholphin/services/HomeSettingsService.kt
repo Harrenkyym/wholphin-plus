@@ -259,15 +259,22 @@ class HomeSettingsService
         suspend fun refreshFromPlugin() {
             val current = currentSettings.value
             if (current == HomePageResolvedSettings.EMPTY || current.source != HomePageSettingsSource.PLUGIN) return
-            val fresh =
-                try {
-                    fetchSettingsFor(current.userId, HomePageSettingsSource.PLUGIN)
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.w(ex, "Could not refresh the server's home page")
-                    null
-                } ?: return
+            // The server may be restarting (about a minute): a few tries, or the old page would stay
+            var fresh: HomePageResolvedSettings? = null
+            for (attempt in 1..8) {
+                fresh =
+                    try {
+                        fetchSettingsFor(current.userId, HomePageSettingsSource.PLUGIN)
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.w("Could not refresh the server's home page (attempt %s): %s", attempt, ex.message?.take(60))
+                        null
+                    }
+                if (fresh != null) break
+                kotlinx.coroutines.delay(15_000L)
+            }
+            if (fresh == null) return
             if (fresh.rows.isEmpty() || fresh == current) return
             Timber.i("The server's home page changed")
             currentSettings.compareAndSet(current, fresh)
