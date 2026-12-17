@@ -537,7 +537,7 @@ private fun NomineeText(
             letterSpacing = 0.sp,
             color = if (nominee.won) goldColor else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
-            maxLines = if (focused) Int.MAX_VALUE else 4,
+            // Always the whole text: the box shows its first four lines, cut between lines
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
         )
