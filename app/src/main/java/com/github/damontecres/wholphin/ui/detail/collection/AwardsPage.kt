@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -36,6 +35,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -466,7 +466,8 @@ private fun EditionGrid(
                         },
                     )
                 }
-                Box(Modifier.offset(y = up)) {
+                // In its own layer: text and clip of the scrolling box move together
+                Box(Modifier.graphicsLayer { translationY = up.toPx() }) {
                     if (chosen.isNullOrEmpty() || nominee == null) {
                         // In one category without names, its film says it all
                         if (chosen.isNullOrEmpty()) NominationsText(winners.categoriesOf(item?.id))
