@@ -128,7 +128,7 @@ fun rememberCollectionWinners(collectionId: UUID): CollectionWinners {
 /**
  * A diagonal band across the top-left corner of a poster, e.g. "GANADORA". Meant for [GridCard]'s
  * overlay, so it is part of the poster and grows with it. Every size comes from the poster's width
- * and the text is made to fit between the two edges: the whole word is always readable.
+ * and the band is cut to the word's measure: the whole word is readable and nothing is left over.
  */
 @Composable
 fun BoxScope.WinnerBand(
@@ -142,11 +142,9 @@ fun BoxScope.WinnerBand(
                 .matchParentSize()
                 .clipToBounds()
                 .drawWithCache {
-                    // The band's middle line goes from the left edge (0, side) to the top edge (side, 0)
-                    val side = size.width * 0.74f
-                    val thick = size.width * 0.16f
-                    // Where the word fits: the band's length less the corners the poster's edges cut off
-                    val room = side * 1.4142f - thick * 1.5f
+                    // As small as the word allows (Jaime: no yellow to spare, it must not hide the poster)
+                    val px = size.width * 0.09f
+                    val thick = px * 1.45f
 
                     fun measure(px: Float) =
                         measurer.measure(
@@ -160,12 +158,10 @@ fun BoxScope.WinnerBand(
                             maxLines = 1,
                             softWrap = false,
                         )
-                    var px = thick * 0.68f
-                    var word = measure(px)
-                    if (word.size.width > room) {
-                        px *= room / word.size.width
-                        word = measure(px)
-                    }
+                    val word = measure(px)
+                    // The band's middle line goes from the left edge (0, side) to the top edge (side, 0):
+                    // just the word and a little air at each end
+                    val side = word.size.width * 0.7071f + px * 0.95f
                     val middle = androidx.compose.ui.geometry.Offset(side / 2, side / 2)
                     onDrawBehind {
                         rotate(-45f, middle) {
