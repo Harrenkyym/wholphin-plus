@@ -71,19 +71,7 @@ fun PersonRow(
             }
             // Under each name only the job, in Spanish (TMDB's role text can be "Screenplay" or a
             // character); the jobs Jellyfin has no type for keep their role (already in Spanish)
-            val crewShown =
-                crew.map {
-                    val job =
-                        when (it.type) {
-                            org.jellyfin.sdk.model.api.PersonKind.WRITER -> "Guionista"
-                            org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> "Dirección"
-                            org.jellyfin.sdk.model.api.PersonKind.PRODUCER -> "Producción"
-                            org.jellyfin.sdk.model.api.PersonKind.COMPOSER -> "Música"
-                            org.jellyfin.sdk.model.api.PersonKind.EDITOR -> "Montaje"
-                            else -> it.role
-                        }
-                    it.copy(role = job)
-                }
+            val crewShown = crew.withJobs()
             PersonRowSection("Equipo técnico", crewShown, crewShown, onClick, onLongClick)
         }
         return
@@ -126,6 +114,71 @@ fun PersonRow(
                             .ifElse(index == position, Modifier.focusRequester(firstFocus))
                             .animateItem(),
                 )
+            }
+        }
+    }
+}
+
+/** Under each name only the job, in Spanish */
+private fun List<Person>.withJobs(): List<Person> =
+    map {
+        val job =
+            when (it.type) {
+                org.jellyfin.sdk.model.api.PersonKind.WRITER -> "Guionista"
+                org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> "Dirección"
+                org.jellyfin.sdk.model.api.PersonKind.PRODUCER -> "Producción"
+                org.jellyfin.sdk.model.api.PersonKind.COMPOSER -> "Música"
+                org.jellyfin.sdk.model.api.PersonKind.EDITOR -> "Montaje"
+                else -> it.role
+            }
+        it.copy(role = job)
+    }
+
+/**
+ * An episode's people in three rows: "Reparto" (the regulars), "Estrellas invitadas" and, apart,
+ * "Equipo técnico". [castFocus] goes to the first row and [guestFocus] to the guests' one.
+ */
+@Composable
+fun EpisodePeople(
+    people: List<Person>,
+    onClick: (Person) -> Unit,
+    castFocus: FocusRequester,
+    guestFocus: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    val kinds = org.jellyfin.sdk.model.api.PersonKind.entries
+    val cast = remember(people) { people.filter { it.type == org.jellyfin.sdk.model.api.PersonKind.ACTOR } }
+    val guests = remember(people) { people.filter { it.type == org.jellyfin.sdk.model.api.PersonKind.GUEST_STAR } }
+    val crew =
+        remember(people) {
+            val order =
+                listOf(
+                    org.jellyfin.sdk.model.api.PersonKind.DIRECTOR,
+                    org.jellyfin.sdk.model.api.PersonKind.WRITER,
+                    org.jellyfin.sdk.model.api.PersonKind.COMPOSER,
+                    org.jellyfin.sdk.model.api.PersonKind.UNKNOWN,
+                    org.jellyfin.sdk.model.api.PersonKind.EDITOR,
+                )
+            people
+                .filter { it !in cast && it !in guests }
+                .sortedBy { p ->
+                    if (p.type == org.jellyfin.sdk.model.api.PersonKind.PRODUCER) kinds.size + 1 else order.indexOf(p.type).let { if (it < 0) kinds.size else it }
+                }.withJobs()
+        }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier,
+    ) {
+        val rows = listOf("Reparto" to cast, "Estrellas invitadas" to guests, "Equipo técnico" to crew).filter { it.second.isNotEmpty() }
+        rows.forEachIndexed { i, (title, list) ->
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier =
+                    Modifier
+                        .ifElse(list === guests, Modifier.focusRequester(guestFocus))
+                        .ifElse(i == 0 && list !== guests, Modifier.focusRequester(castFocus)),
+            ) {
+                PersonRowSection(title, list, list, onClick, null)
             }
         }
     }

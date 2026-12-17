@@ -29,7 +29,10 @@ class PersonRolesApi
         private val api: ApiClient,
     ) {
         @OptIn(ExperimentalSerializationApi::class)
-        suspend fun fetchRoles(name: String): PersonRoles =
+        suspend fun fetchRoles(
+            name: String,
+            id: UUID? = null,
+        ): PersonRoles =
             withContext(WholphinDispatchers.IO) {
                 val base = api.baseUrl?.trimEnd('/') ?: return@withContext PersonRoles()
                 val url =
@@ -38,14 +41,25 @@ class PersonRolesApi
                         .toHttpUrl()
                         .newBuilder()
                         .addQueryParameter("name", name)
+                        // The person's own id: two people can share a name
+                        .addQueryParameter("id", id?.toString().orEmpty())
                         .build()
                 try {
                     okHttpClient.newCall(Request(url)).execute().use { res ->
                         if (res.isSuccessful) {
                             val dto = HomeSettingsService.jsonParser.decodeFromStream<PersonRolesDto>(res.body.byteStream())
                             PersonRoles(
-                                dto.roles.map { r -> PersonRoleIds(r.role, r.ids.mapNotNull { it.toUUIDOrNull() }, r.label) },
+                                dto.roles.map { r ->
+                                    PersonRoleIds(
+                                        r.role,
+                                        r.ids.mapNotNull { it.toUUIDOrNull() },
+                                        r.label,
+                                        r.characters.mapNotNull { (k, v) -> k.toUUIDOrNull()?.let { it to v } }.toMap(),
+                                    )
+                                },
                                 dto.complete,
+                                dto.ordered,
+                                dto.pending,
                             )
                         } else {
                             PersonRoles()
@@ -65,6 +79,10 @@ class PersonRolesApi
 data class PersonRoles(
     val roles: List<PersonRoleIds> = emptyList(),
     val complete: Boolean = false,
+    /** The rows already come in the order to show them */
+    val ordered: Boolean = false,
+    /** The server is still working out the slow part: worth asking again in a moment */
+    val pending: Boolean = false,
 )
 
 /** Jellyfin person type (e.g. "Actor", or "Other") and the ids of the person's titles with that role */
@@ -73,12 +91,16 @@ data class PersonRoleIds(
     val ids: List<UUID>,
     /** The row's title as the server names it ("Sale en", "Bandas sonoras", "Fotografía"...) */
     val label: String? = null,
+    /** Who they play in each title */
+    val characters: Map<UUID, String> = emptyMap(),
 )
 
 @Serializable
 data class PersonRolesDto(
     val roles: List<PersonRoleDto> = emptyList(),
     val complete: Boolean = false,
+    val ordered: Boolean = false,
+    val pending: Boolean = false,
 )
 
 @Serializable
@@ -86,4 +108,5 @@ data class PersonRoleDto(
     val role: String,
     val ids: List<String> = emptyList(),
     val label: String? = null,
+    val characters: Map<String, String> = emptyMap(),
 )

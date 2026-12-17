@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -192,25 +193,29 @@ class PersonViewModel
 
             try {
                 if (name != null) {
-                    val known = personRolesApi.fetchRoles(name)
+                    val known = personRolesApi.fetchRoles(name, personId)
                     val ids = known.roles.flatMap { it.ids }.distinct()
                     if (ids.isNotEmpty()) {
                         val items = fetchByIds(ids).associateBy { it.id }
                         if (known.complete && known.roles.any { it.label != null }) {
                             // The server's own rows: Interpretación, Sale en (documentaries),
                             // Conciertos, Dirección, Bandas sonoras, Fotografía, Vestuario...
-                            val rows =
-                                known.roles
-                                    .filter { it.role != "Other" }
-                                    .map { r -> PersonRoleRow(R.string.person_role_other, r.ids.mapNotNull { items[it] }, r.label ?: r.role) }
-                                    .filter { it.items.isNotEmpty() }
-                                    .sortedByDescending { it.items.size }
-                            val other =
-                                known.roles
-                                    .firstOrNull { it.role == "Other" }
-                                    ?.let { r -> PersonRoleRow(R.string.person_role_other, r.ids.mapNotNull { items[it] }) }
-                                    ?.takeIf { it.items.isNotEmpty() }
-                            _state.update { it.copy(roleRows = rows + listOfNotNull(other)) }
+                            _state.update { it.copy(roleRows = serverRows(known, items)) }
+                            // What the server was still working out (shows where they are only in some
+                            // episodes, other jobs): asked again, and shown if it changes anything
+                            if (known.pending) {
+                                for (attempt in 1..12) {
+                                    kotlinx.coroutines.delay(3_000L)
+                                    val full = personRolesApi.fetchRoles(name, personId)
+                                    if (full.pending || full.roles.isEmpty()) continue
+                                    val all = fetchByIds(full.roles.flatMap { it.ids }.distinct()).associateBy { it.id }
+                                    val rows = serverRows(full, all)
+                                    if (rows.isNotEmpty() && rows != state.value.roleRows) {
+                                        _state.update { it.copy(roleRows = rows) }
+                                    }
+                                    break
+                                }
+                            }
                             return
                         }
                         known.roles.forEach { r -> fast[r.role] = r.ids.mapNotNull { items[it] } }
@@ -231,6 +236,25 @@ class PersonViewModel
             } catch (ex: Exception) {
                 Timber.e(ex, "Error fetching roles for $personId")
             }
+        }
+
+        private fun serverRows(
+            known: com.github.damontecres.wholphin.services.PersonRoles,
+            items: Map<UUID, BaseItem>,
+        ): List<PersonRoleRow> {
+            val rows =
+                known.roles
+                    .filter { it.role != "Other" }
+                    .map { r ->
+                        PersonRoleRow(R.string.person_role_other, r.ids.mapNotNull { items[it] }, r.label ?: r.role, r.characters)
+                    }.filter { it.items.isNotEmpty() }
+                    .let { list -> if (known.ordered) list else list.sortedByDescending { it.items.size } }
+            val other =
+                known.roles
+                    .firstOrNull { it.role == "Other" }
+                    ?.let { r -> PersonRoleRow(R.string.person_role_other, r.ids.mapNotNull { items[it] }) }
+                    ?.takeIf { it.items.isNotEmpty() }
+            return rows + listOfNotNull(other)
         }
 
         private suspend fun fetchByIds(ids: List<UUID>): List<BaseItem> =
@@ -324,6 +348,8 @@ data class PersonRoleRow(
     val items: List<BaseItem>,
     /** Title given by the server, used instead of [title] */
     val label: String? = null,
+    /** Who they play in each title, shown under it */
+    val characters: Map<UUID, String> = emptyMap(),
 )
 
 data class PersonState(
@@ -506,6 +532,39 @@ fun PersonPageContent(
                 onClickPosition = { position = it },
                 showIfEmpty = false,
                 modifier = Modifier.fillMaxWidth(),
+                cardContent = { index, item, mod, onClick, onLongClick ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.width(Cards.height2x3 * AspectRatios.TALL),
+                    ) {
+                        SeasonCard(
+                            item = item,
+                            onClick = {
+                                position = RowColumn(1 + i, index)
+                                onClick.invoke()
+                            },
+                            onLongClick = onLongClick,
+                            imageHeight = Cards.height2x3,
+                            modifier =
+                                mod.ifElse(
+                                    position.row == 1 + i && position.column == index,
+                                    Modifier.focusRequester(focusRequester),
+                                ),
+                        )
+                        role.characters[item?.id]?.let {
+                            Text(
+                                text = it,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                            )
+                        }
+                    }
+                },
             )
         }
         item {

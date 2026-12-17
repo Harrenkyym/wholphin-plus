@@ -52,7 +52,6 @@ import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.cards.BannerCard
 import com.github.damontecres.wholphin.ui.cards.ExtrasRow
-import com.github.damontecres.wholphin.ui.cards.PersonRow
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.components.HeaderUtils
 import com.github.damontecres.wholphin.ui.components.LoadingPage
@@ -69,7 +68,6 @@ import com.github.damontecres.wholphin.ui.util.StringStringProvider
 import com.github.damontecres.wholphin.ui.util.rememberDelayedNestedScroll
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.MediaSourceInfo
-import org.jellyfin.sdk.model.api.PersonKind
 import kotlin.time.Duration
 
 @Composable
@@ -342,43 +340,18 @@ fun SeriesOverviewContent(
                 }
             }
 
-            val (guestStars, castAndCrew) =
-                remember(peopleInEpisode) {
-                    peopleInEpisode.partition { it.type == PersonKind.GUEST_STAR }
-                }
-
             AnimatedVisibility(
                 visible = peopleInEpisode.isNotEmpty(),
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                com.github.damontecres.wholphin.ui.cards.EpisodePeople(
+                    people = peopleInEpisode,
+                    onClick = personOnClick,
+                    castFocus = castCrewRowFocusRequester,
+                    guestFocus = guestStarRowFocusRequester,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (castAndCrew.isNotEmpty()) {
-                        PersonRow(
-                            title = R.string.cast_and_crew,
-                            people = castAndCrew,
-                            onClick = personOnClick,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(castCrewRowFocusRequester),
-                        )
-                    }
-                    if (guestStars.isNotEmpty()) {
-                        PersonRow(
-                            title = R.string.guest_stars,
-                            people = guestStars,
-                            onClick = personOnClick,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(guestStarRowFocusRequester),
-                        )
-                    }
-                }
+                )
             }
             AnimatedVisibility(
                 visible = seasonExtras.isNotEmpty(),
