@@ -1,6 +1,8 @@
 package com.github.damontecres.wholphin.ui.detail.collection
 
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -10,11 +12,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,13 +29,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +73,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -399,6 +413,8 @@ private fun EditionGrid(
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(vertical = 4.dp),
+        // Back up from the posters to the chosen category, not to whichever is above
+        modifier = Modifier.focusRestorer(),
     ) {
         item {
             FilterChip(selected = chosen == null, onClick = { chosen = null }) { Text("Todas") }
@@ -455,7 +471,7 @@ private fun EditionGrid(
                         // In one category without names, its film says it all
                         if (chosen.isNullOrEmpty()) NominationsText(winners.categoriesOf(item?.id))
                     } else {
-                        NomineeText(nominee)
+                        NomineeText(nominee, widthPx, isFocused)
                     }
                 }
             }
@@ -466,34 +482,64 @@ private fun EditionGrid(
     LaunchedEffect(state.items) { if (state.items.isNotEmpty()) gridFocus.tryRequestFocus() }
 }
 
-/** Who was nominated, or the song and who sings it, whole: up to two lines each */
+/**
+ * Who was nominated (together, when they share the nomination), or the song and who sings it: four
+ * lines, a little wider than the poster. If it is longer, it scrolls by itself while [focused].
+ */
 @Composable
-private fun NomineeText(nominee: Nominee) {
+private fun NomineeText(
+    nominee: Nominee,
+    posterWidthPx: Int,
+    focused: Boolean,
+) {
     if (nominee.name.isBlank()) return
-    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+    val extraColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val text =
+        remember(nominee, extraColor) {
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, fontSize = 11.sp)) { append(nominee.name) }
+                if (nominee.extra.isNotBlank()) {
+                    append("\n")
+                    withStyle(SpanStyle(color = extraColor, fontSize = 10.sp)) { append(nominee.extra) }
+                }
+            }
+        }
+    val scroll = rememberScrollState()
+    LaunchedEffect(focused, nominee) {
+        if (!focused) {
+            scroll.scrollTo(0)
+            return@LaunchedEffect
+        }
+        while (true) {
+            delay(1_500)
+            val hidden = scroll.maxValue
+            if (hidden in 1 until Int.MAX_VALUE) {
+                scroll.animateScrollTo(hidden, tween(durationMillis = 1_000 + hidden * 25, easing = LinearEasing))
+                delay(2_000)
+                scroll.animateScrollTo(0, tween(600))
+            }
+        }
+    }
+    val density = LocalDensity.current
+    val line = 13.sp
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
+            .width(with(density) { posterWidthPx.toDp() } + 12.dp)
+            .heightIn(max = with(density) { line.toDp() } * 4)
+            .verticalScroll(scroll, enabled = false),
+    ) {
         Text(
-            text = nominee.name,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            text = text,
+            lineHeight = line,
+            letterSpacing = 0.sp,
             color = if (nominee.won) goldColor else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = if (focused) Int.MAX_VALUE else 4,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
         )
-        if (nominee.extra.isNotBlank()) {
-            Text(
-                text = nominee.extra,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
     }
 }
 
