@@ -1,5 +1,8 @@
 package com.github.damontecres.wholphin.ui.detail.collection
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -25,7 +29,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -41,10 +47,12 @@ import com.github.damontecres.wholphin.services.AwardEditionsView
 import com.github.damontecres.wholphin.services.AwardsService
 import com.github.damontecres.wholphin.services.AwardsView
 import com.github.damontecres.wholphin.services.NavigationManager
+import com.github.damontecres.wholphin.services.Nominee
 import com.github.damontecres.wholphin.ui.SlimItemFields
 import com.github.damontecres.wholphin.ui.cards.GridCard
 import com.github.damontecres.wholphin.ui.components.QuickDetails
 import com.github.damontecres.wholphin.ui.detail.CardGrid
+import com.github.damontecres.wholphin.ui.detail.CardGridItem
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -75,7 +83,19 @@ data class AwardsState(
     val edition: AwardEditionView? = null,
     val items: List<BaseItem> = emptyList(),
     val winners: CollectionWinners = CollectionWinners(),
+    /** Category -> who was nominated */
+    val nominees: Map<String, List<Nominee>> = emptyMap(),
 )
+
+/** A poster of the edition; in one category, one per [nominee] (a film with three nominees is there three times) */
+private data class AwardCard(
+    val item: BaseItem,
+    val nominee: Nominee? = null,
+) : CardGridItem {
+    override val gridId get() = item.gridId + (nominee?.name.orEmpty())
+    override val playable get() = item.playable
+    override val sortName get() = item.sortName
+}
 
 @HiltViewModel(assistedFactory = AwardsViewModel.Factory::class)
 class AwardsViewModel
@@ -126,11 +146,13 @@ class AwardsViewModel
                                 }
                             val winnerIds = categories.filterValues { list -> list.any { it.won } }.keys
                             val items = loadItems(view.items.map { it.itemId })
+                            val nominees = awardsService.nominees(award, edition)
                             _state.update {
                                 it.copy(
                                     loading = false,
                                     edition = view,
                                     items = items,
+                                    nominees = nominees,
                                     winners =
                                         CollectionWinners(
                                             ids = if (config?.showWinnerBand != false) winnerIds else emptySet(),
@@ -319,7 +341,7 @@ private fun EditionGrid(
     // null = Todas; "" = Ganadoras; otherwise one category
     var chosen by remember(view) { mutableStateOf<String?>(null) }
     var focused by remember(view) { mutableStateOf<BaseItem?>(null) }
-    val shownItems =
+    val shownFilms =
         remember(view, chosen, state.items) {
             when (chosen) {
                 null -> state.items
@@ -335,12 +357,25 @@ private fun EditionGrid(
             if (chosen.isNullOrEmpty()) winners else winners.onlyIn(chosen!!)
         }
 
+    val shownItems =
+        remember(shownFilms, chosen, state.nominees) {
+            val who = chosen?.takeIf { it.isNotEmpty() }?.let { state.nominees[it] }.orEmpty()
+            if (who.isEmpty()) {
+                shownFilms.map { AwardCard(it) }
+            } else {
+                // The server's order: winners first, the nominees of a film together
+                val films = shownFilms.associateBy { it.id.toString().replace("-", "") }
+                val cards = who.mapNotNull { n -> films[n.id]?.let { AwardCard(it, n) } }
+                cards + shownFilms.filter { f -> cards.none { it.item.id == f.id } }.map { AwardCard(it) }
+            }
+        }
+
     // Header (half the screen at most): the edition, or the focused title as on the home page
     // (backdrop, logo, country, FA, genres | themes, short overview, direction and cast)
     LaunchedEffect(focused) { focused?.let(onFocus) }
     // Fixed height, the same for every title (Jaime 11-12): never more than half the screen, the
     // logo always at the top; whatever does not fit is cut (the overview ends in "…")
-    Box(Modifier.height(230.dp).fillMaxWidth().clipToBounds()) {
+    Box(Modifier.height(205.dp).fillMaxWidth().clipToBounds()) {
         val item = focused
         if (item == null) {
             Column {
@@ -383,16 +418,22 @@ private fun EditionGrid(
     val gridFocus = remember { FocusRequester() }
     CardGrid(
         pager = shownItems,
-        onClickItem = { _, item -> onOpen(item) },
+        onClickItem = { _, card -> onOpen(card.item) },
         onLongClickItem = { _, _ -> },
-        onClickPlay = { _, item -> onOpen(item) },
+        onClickPlay = { _, card -> onOpen(card.item) },
         letterPosition = { 0 },
         gridFocusRequester = gridFocus,
         showJumpButtons = false,
         showLetterButtons = false,
         modifier = Modifier.fillMaxSize(),
-        positionCallback = { _, position -> focused = shownItems.getOrNull(position) },
-        cardContent = { (item, _, onClick, onLongClick, widthPx, mod) ->
+        positionCallback = { _, position -> focused = shownItems.getOrNull(position)?.item },
+        cardContent = { (card, _, onClick, onLongClick, widthPx, mod) ->
+            val item = card?.item
+            val nominee = card?.nominee
+            val interaction = remember { MutableInteractionSource() }
+            val isFocused by interaction.collectIsFocusedAsState()
+            // The title leaves 12 dp under it until the poster grows: this text goes right below it
+            val up by animateDpAsState(if (isFocused) 0.dp else (-8).dp, label = "up")
             Column {
                 Box {
                     GridCard(
@@ -402,16 +443,58 @@ private fun EditionGrid(
                         showTitle = true,
                         fillWidth = widthPx,
                         modifier = mod,
-                        overlay = { if (shownWinners.isWinner(item?.id)) WinnerBand(shownWinners.text) },
+                        interactionSource = interaction,
+                        overlay = {
+                            // With several nominees of the same film, only on who won
+                            if (shownWinners.isWinner(item?.id) && nominee?.won != false) WinnerBand(shownWinners.text)
+                        },
                     )
                 }
-                NominationsText(winners.categoriesOf(item?.id))
+                Box(Modifier.offset(y = up)) {
+                    if (chosen.isNullOrEmpty() || nominee == null) {
+                        // In one category without names, its film says it all
+                        if (chosen.isNullOrEmpty()) NominationsText(winners.categoriesOf(item?.id))
+                    } else {
+                        NomineeText(nominee)
+                    }
+                }
             }
         },
-        columns = 7,
+        columns = 8,
         spacing = 16.dp,
     )
     LaunchedEffect(state.items) { if (state.items.isNotEmpty()) gridFocus.tryRequestFocus() }
+}
+
+/** Who was nominated, or the song and who sings it, whole: up to two lines each */
+@Composable
+private fun NomineeText(nominee: Nominee) {
+    if (nominee.name.isBlank()) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+        Text(
+            text = nominee.name,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (nominee.won) goldColor else MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (nominee.extra.isNotBlank()) {
+            Text(
+                text = nominee.extra,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 /**
@@ -468,5 +551,4 @@ class AwardsLibraryViewModel
         }
     }
 
-@Suppress("unused")
 private val goldColor = Color(0xFFD4AF37)

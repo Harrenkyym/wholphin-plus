@@ -74,12 +74,50 @@ class AwardsService
             edition: String,
         ): AwardEditionView? = get("Vista?premio=" + enc(award) + "&edicion=" + enc(edition))
 
+        /**
+         * Who was nominated in each category of an edition, one entry per person (or song), from the
+         * front page server. Empty if the server does not offer it.
+         */
+        @OptIn(ExperimentalSerializationApi::class)
+        suspend fun nominees(
+            award: String,
+            edition: String,
+        ): Map<String, List<Nominee>> =
+            withContext(WholphinDispatchers.IO) {
+                val base = api.baseUrl?.trimEnd('/') ?: return@withContext emptyMap()
+                try {
+                    okHttpClient
+                        .newCall(Request("$base/wholphin/nominees?award=${enc(award)}&edition=${enc(edition)}".toHttpUrl()))
+                        .execute()
+                        .use { res ->
+                            if (res.isSuccessful) json.decodeFromStream<NomineesDto>(res.body.byteStream()).nominees else emptyMap()
+                        }
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Nominees of %s %s", award, edition)
+                    emptyMap()
+                }
+            }
+
         /** Winners (ids in "N" format) of an award category collection; empty for any other collection */
         suspend fun collectionWinners(collectionId: UUID): List<String> =
             get<CollectionWinnersDto>("Colecciones/" + collectionId.toString().replace("-", "") + "/Ganadoras")
                 ?.winners
                 .orEmpty()
     }
+
+@Serializable
+data class NomineesDto(
+    val nominees: Map<String, List<Nominee>> = emptyMap(),
+)
+
+/** A nominated person, or a song with its performer in [extra]; [name] is empty when it is the film itself */
+@Serializable
+data class Nominee(
+    val id: String,
+    val name: String = "",
+    val extra: String = "",
+    val won: Boolean = false,
+)
 
 @Serializable
 data class AwardsConfig(
