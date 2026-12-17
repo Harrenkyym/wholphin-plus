@@ -189,7 +189,7 @@ fun PersonCard(
                         Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp)
-                            .enableMarquee(focusedAfterDelay && !severalJobs),
+                            .then(if (severalJobs) Modifier else Modifier.enableMarquee(focusedAfterDelay)),
                 )
             }
         }
