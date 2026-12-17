@@ -44,21 +44,7 @@ fun PersonRow(
             it.type == org.jellyfin.sdk.model.api.PersonKind.ACTOR ||
                 it.type == org.jellyfin.sdk.model.api.PersonKind.GUEST_STAR
         }
-    // Direction, writing, music, cinematography and the other awarded jobs; production last
-    val crewOrder =
-        listOf(
-            org.jellyfin.sdk.model.api.PersonKind.DIRECTOR,
-            org.jellyfin.sdk.model.api.PersonKind.WRITER,
-            org.jellyfin.sdk.model.api.PersonKind.COMPOSER,
-            org.jellyfin.sdk.model.api.PersonKind.UNKNOWN,
-            org.jellyfin.sdk.model.api.PersonKind.EDITOR,
-        )
-    val crew =
-        people
-            .filter { it !in cast }
-            .sortedBy {
-                if (it.type == org.jellyfin.sdk.model.api.PersonKind.PRODUCER) 99 else crewOrder.indexOf(it.type).let { i -> if (i < 0) 50 else i }
-            }
+    val crew = people.filter { it !in cast }
     if (title == R.string.people_title && cast.isNotEmpty() && crew.isNotEmpty()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -119,20 +105,46 @@ fun PersonRow(
     }
 }
 
-/** Under each name only the job, in Spanish */
-private fun List<Person>.withJobs(): List<Person> =
-    map {
-        val job =
-            when (it.type) {
-                org.jellyfin.sdk.model.api.PersonKind.WRITER -> "Guionista"
-                org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> "Dirección"
-                org.jellyfin.sdk.model.api.PersonKind.PRODUCER -> "Producción"
-                org.jellyfin.sdk.model.api.PersonKind.COMPOSER -> "Música"
-                org.jellyfin.sdk.model.api.PersonKind.EDITOR -> "Montaje"
-                else -> it.role
-            }
-        it.copy(role = job)
+/** The order of the crew: direction, writing, the original work, music, other jobs, editing, production */
+private fun jobOrder(type: org.jellyfin.sdk.model.api.PersonKind): Int =
+    when (type) {
+        org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> 0
+        org.jellyfin.sdk.model.api.PersonKind.WRITER -> 1
+        org.jellyfin.sdk.model.api.PersonKind.AUTHOR -> 2
+        org.jellyfin.sdk.model.api.PersonKind.COMPOSER -> 3
+        org.jellyfin.sdk.model.api.PersonKind.UNKNOWN -> 4
+        org.jellyfin.sdk.model.api.PersonKind.EDITOR -> 5
+        org.jellyfin.sdk.model.api.PersonKind.PRODUCER -> 9
+        else -> 6
     }
+
+/**
+ * The crew with one card per person and, under the name, only their jobs in Spanish ("Dirección ·
+ * Guionista"). The server's own text is kept for "Obra original" and the jobs Jellyfin has no type for.
+ */
+private fun List<Person>.withJobs(): List<Person> =
+    groupBy { it.id }
+        .values
+        .map { same ->
+            val jobs =
+                same
+                    .flatMap { p ->
+                        val job =
+                            when (p.type) {
+                                org.jellyfin.sdk.model.api.PersonKind.WRITER -> "Guionista"
+                                org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> p.role?.takeIf { it == "Director" || it == "Directora" } ?: "Dirección"
+                                org.jellyfin.sdk.model.api.PersonKind.PRODUCER -> "Producción"
+                                org.jellyfin.sdk.model.api.PersonKind.COMPOSER -> "Música"
+                                org.jellyfin.sdk.model.api.PersonKind.EDITOR -> "Montaje"
+                                org.jellyfin.sdk.model.api.PersonKind.AUTHOR -> "Obra original"
+                                else -> p.role
+                            }
+                        job.orEmpty().split(" · ").filter { it.isNotBlank() }.map { jobOrder(p.type) to it }
+                    }.sortedBy { it.first }
+                    .distinctBy { it.second }
+            (jobs.firstOrNull()?.first ?: 6) to same.first().copy(role = jobs.joinToString(" · ") { it.second })
+        }.sortedBy { it.first }
+        .map { it.second }
 
 /**
  * An episode's people in three rows: "Reparto" (the regulars), "Estrellas invitadas" and, apart,
@@ -146,25 +158,9 @@ fun EpisodePeople(
     guestFocus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
-    val kinds = org.jellyfin.sdk.model.api.PersonKind.entries
     val cast = remember(people) { people.filter { it.type == org.jellyfin.sdk.model.api.PersonKind.ACTOR } }
     val guests = remember(people) { people.filter { it.type == org.jellyfin.sdk.model.api.PersonKind.GUEST_STAR } }
-    val crew =
-        remember(people) {
-            val order =
-                listOf(
-                    org.jellyfin.sdk.model.api.PersonKind.DIRECTOR,
-                    org.jellyfin.sdk.model.api.PersonKind.WRITER,
-                    org.jellyfin.sdk.model.api.PersonKind.COMPOSER,
-                    org.jellyfin.sdk.model.api.PersonKind.UNKNOWN,
-                    org.jellyfin.sdk.model.api.PersonKind.EDITOR,
-                )
-            people
-                .filter { it !in cast && it !in guests }
-                .sortedBy { p ->
-                    if (p.type == org.jellyfin.sdk.model.api.PersonKind.PRODUCER) kinds.size + 1 else order.indexOf(p.type).let { if (it < 0) kinds.size else it }
-                }.withJobs()
-        }
+    val crew = remember(people) { people.filter { it !in cast && it !in guests }.withJobs() }
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier,
