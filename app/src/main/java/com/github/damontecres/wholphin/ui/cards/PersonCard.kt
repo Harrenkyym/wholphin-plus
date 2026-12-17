@@ -177,9 +177,11 @@ fun PersonCard(
                         .enableMarquee(focusedAfterDelay),
             )
             role?.let {
+                // Several jobs ("Guionista · Obra original"): two lines, read without waiting for the marquee
+                val severalJobs = " · " in role
                 Text(
                     text = role,
-                    maxLines = 1,
+                    maxLines = if (severalJobs) 2 else 1,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Normal,
@@ -187,7 +189,7 @@ fun PersonCard(
                         Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp)
-                            .enableMarquee(focusedAfterDelay),
+                            .enableMarquee(focusedAfterDelay && !severalJobs),
                 )
             }
         }

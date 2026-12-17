@@ -132,7 +132,7 @@ private fun List<Person>.withJobs(): List<Person> =
                         val job =
                             when (p.type) {
                                 org.jellyfin.sdk.model.api.PersonKind.WRITER -> "Guionista"
-                                org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> p.role?.takeIf { it == "Director" || it == "Directora" } ?: "Dirección"
+                                org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> p.role?.takeIf { it == "Director" || it == "Directora" } ?: "Director"
                                 org.jellyfin.sdk.model.api.PersonKind.PRODUCER -> "Producción"
                                 org.jellyfin.sdk.model.api.PersonKind.COMPOSER -> "Música"
                                 org.jellyfin.sdk.model.api.PersonKind.EDITOR -> "Montaje"

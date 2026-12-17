@@ -33,8 +33,8 @@ data class Person(
             Person(
                 id = dto.id,
                 name = dto.name,
-                role = personRole(context, dto.role, dto.type),
-                type = dto.type,
+                role = personRole(context, dto.role, dto.kind),
+                type = dto.kind,
                 imageUrl = api.imageApi.getItemImageUrl(dto.id, ImageType.PRIMARY, tag = dto.primaryImageTag),
                 favorite = false,
             )
@@ -48,13 +48,29 @@ data class Person(
             Person(
                 id = dto.id,
                 name = dto.name,
-                role = personRole(context, dto.role, dto.type),
-                type = dto.type,
+                role = personRole(context, dto.role, dto.kind),
+                type = dto.kind,
                 imageUrl = api.imageApi.getItemImageUrl(dto.id, ImageType.PRIMARY, tag = dto.primaryImageTag),
                 favorite = favorite,
             )
     }
 }
+
+/** Jobs without a type of their own: the server stores them as "Unknown" or, wrongly, as actors */
+private val looseJob =
+    Regex(
+        "fotografía|dirección artística|diseño de (?:producción|vestuario|sonido)|maquillaje(?: y peluquería)?|peluquería|vestuario|sonido" +
+            "|efectos (?:visuales|especiales|sonoros)|montaje|música|canci(?:ón|ones)|coreografía|casting|animación|decorados",
+        RegexOption.IGNORE_CASE,
+    )
+
+private val BaseItemPerson.kind: PersonKind
+    get() =
+        if ((type == PersonKind.ACTOR || type == PersonKind.GUEST_STAR) && role?.trim()?.matches(looseJob) == true) {
+            PersonKind.UNKNOWN
+        } else {
+            type
+        }
 
 private fun personRole(
     context: Context,
