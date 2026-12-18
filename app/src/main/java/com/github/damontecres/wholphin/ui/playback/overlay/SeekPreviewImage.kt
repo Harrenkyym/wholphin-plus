@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import coil3.request.bitmapConfig
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import org.jellyfin.sdk.model.api.TrickplayInfoDto
 
@@ -110,9 +111,7 @@ fun SeekPreviewImage(
             )
         val painterState by painter.state.collectAsState()
         // Wholphin+: while a sheet loads, the last frame shown stays (never a black box)
-        var lastShown by remember {
-            mutableStateOf<Triple<androidx.compose.ui.graphics.painter.Painter, Int, Int>?>(null)
-        }
+        var lastShown: Triple<androidx.compose.ui.graphics.painter.Painter, Int, Int>? by remember { mutableStateOf(null) }
         val index =
             (seekProgressMs.toDouble() / trickPlayInfo.interval).toInt() // Index of tile across images
         val numberOfTilesPerImage = trickPlayInfo.tileHeight * trickPlayInfo.tileWidth
@@ -129,11 +128,11 @@ fun SeekPreviewImage(
                     .width(width),
         ) {
             val ready = painterState is coil3.compose.AsyncImagePainter.State.Success
+            val now: Triple<androidx.compose.ui.graphics.painter.Painter, Int, Int> = Triple(painter, x, y)
             if (ready) {
-                SideEffect { lastShown = Triple(painter, x, y) }
+                SideEffect { lastShown = now }
             }
-            val (drawPainter, drawX, drawY) =
-                if (ready) Triple(painter, x, y) else lastShown ?: Triple(painter, x, y)
+            val (drawPainter, drawX, drawY) = if (ready) now else lastShown ?: now
             Canvas(
                 modifier =
                     Modifier
