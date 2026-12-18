@@ -8,7 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -94,6 +99,8 @@ fun SeekPreviewImage(
                     .Builder(context)
                     .data(previewImageUrl)
                     .size(coil3.size.Size.ORIGINAL)
+                    // Half the memory per sheet: more sheets stay decoded while seeking
+                    .bitmapConfig(android.graphics.Bitmap.Config.RGB_565)
                     .build()
             }
         val painter =
@@ -101,6 +108,11 @@ fun SeekPreviewImage(
                 model = model,
                 contentScale = ContentScale.None,
             )
+        val painterState by painter.state.collectAsState()
+        // Wholphin+: while a sheet loads, the last frame shown stays (never a black box)
+        var lastShown by remember {
+            mutableStateOf<Triple<androidx.compose.ui.graphics.painter.Painter, Int, Int>?>(null)
+        }
         val index =
             (seekProgressMs.toDouble() / trickPlayInfo.interval).toInt() // Index of tile across images
         val numberOfTilesPerImage = trickPlayInfo.tileHeight * trickPlayInfo.tileWidth
@@ -116,6 +128,12 @@ fun SeekPreviewImage(
                     .height(height)
                     .width(width),
         ) {
+            val ready = painterState is coil3.compose.AsyncImagePainter.State.Success
+            if (ready) {
+                SideEffect { lastShown = Triple(painter, x, y) }
+            }
+            val (drawPainter, drawX, drawY) =
+                if (ready) Triple(painter, x, y) else lastShown ?: Triple(painter, x, y)
             Canvas(
                 modifier =
                     Modifier
@@ -123,12 +141,12 @@ fun SeekPreviewImage(
                         .width(width)
                         .clip(RectangleShape),
             ) {
-                with(painter) {
+                with(drawPainter) {
                     // Scale and translate to the right position in the tile grid
                     scale(scale, scale, pivot = Offset.Zero) {
                         translate(
-                            left = -x.toFloat() * trickPlayInfo.width,
-                            top = -y.toFloat() * trickPlayInfo.height,
+                            left = -drawX.toFloat() * trickPlayInfo.width,
+                            top = -drawY.toFloat() * trickPlayInfo.height,
                         ) {
                             draw(
                                 size =

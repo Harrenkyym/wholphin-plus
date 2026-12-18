@@ -637,6 +637,9 @@ class PlaybackViewModel
             enableDirectPlay: Boolean = !this.forceTranscoding,
             enableDirectStream: Boolean = !this.forceTranscoding,
             maxBitrate: Long = this.state.value.maxBitrate,
+            // Wholphin+: false makes the server convert the audio (to AAC) even if it could copy it
+            allowAudioStreamCopy: Boolean = enableDirectStream,
+            allowVideoStreamCopy: Boolean = enableDirectStream,
         ): Unit =
             withContext(WholphinDispatchers.IO) {
                 val itemId = item.id
@@ -695,8 +698,8 @@ class PlaybackViewModel
                                 maxStreamingBitrate = maxBitrate.toInt(),
                                 enableDirectPlay = enableDirectPlay,
                                 enableDirectStream = enableDirectStream,
-                                allowVideoStreamCopy = enableDirectStream,
-                                allowAudioStreamCopy = enableDirectStream,
+                                allowVideoStreamCopy = allowVideoStreamCopy,
+                                allowAudioStreamCopy = allowAudioStreamCopy,
                                 enableTranscoding = true,
                                 autoOpenLiveStream = true,
                             ),
@@ -1077,13 +1080,17 @@ class PlaybackViewModel
             val tilesPerImage = trickplayInfo.tileWidth * trickplayInfo.tileHeight
             val totalCount =
                 (duration.inWholeMilliseconds / trickplayInfo.interval).toInt() / tilesPerImage + 1
+            // Wholphin+: one sheet after another, onto the disk only. Enqueued all at once, each
+            // sheet decoded whole pushed the others out of memory and the preview had to wait for
+            // them while seeking. The preview decodes them as it needs them.
             (0..<totalCount).forEach {
                 val url = getTrickplayUrl(it, trickplayInfo, mediaSourceId)
-                context.imageLoader.enqueue(
+                context.imageLoader.execute(
                     ImageRequest
                         .Builder(context)
                         .data(url)
                         .size(Size.ORIGINAL)
+                        .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
                         .build(),
                 )
             }
@@ -1415,10 +1422,43 @@ class PlaybackViewModel
             _state.update { it.copy(subtitleCues = cueGroup.cues) }
         }
 
+        /** Wholphin+: the item whose audio was already sent to be converted after a decoder error */
+        private var audioConvertedFor: UUID? = null
+
+        /** The player could not decode the audio (e.g. MPEG-1 Layer 1/2, which many TVs lack) */
+        private fun isAudioDecoderError(error: PlaybackException): Boolean =
+            generateSequence<Throwable>(error) { it.cause }.any {
+                val text = it.message.orEmpty()
+                text.contains("AudioRenderer") || text.contains("audio/")
+            }
+
         override fun onPlayerError(error: PlaybackException) {
             Timber.e(error, "Playback error")
             viewModelScope.launch(WholphinDispatchers.Main + ExceptionHandler()) {
                 state.value.currentPlayback?.let {
+                    // Any method: if the TV cannot decode the audio, ask the server to convert only
+                    // the audio (to AAC) and keep the video as it is, once per item
+                    val itemId = it.item.id
+                    if (isAudioDecoderError(error) && audioConvertedFor != itemId) {
+                        audioConvertedFor = itemId
+                        Timber.w("Audio the TV cannot decode (%s): asking the server to convert it", it.playMethod)
+                        changeStreams(
+                            item = currentItem.item,
+                            sourceId = it.mediaSourceInfo.id,
+                            audioIndex = it.audioIndex,
+                            subtitleIndex = it.subtitleIndex,
+                            positionMs = player.currentPosition,
+                            enableDirectPlay = false,
+                            enableDirectStream = false,
+                            allowAudioStreamCopy = false,
+                            allowVideoStreamCopy = true,
+                        )
+                        withContext(WholphinDispatchers.Main) {
+                            player.prepare()
+                            player.play()
+                        }
+                        return@let
+                    }
                     when (it.playMethod) {
                         PlayMethod.TRANSCODE -> {
                             _state.update {
