@@ -640,6 +640,7 @@ class PlaybackViewModel
             // Wholphin+: false makes the server convert the audio (to AAC) even if it could copy it
             allowAudioStreamCopy: Boolean = enableDirectStream,
             allowVideoStreamCopy: Boolean = enableDirectStream,
+            audioToAac: Boolean = false,
         ): Unit =
             withContext(WholphinDispatchers.IO) {
                 val itemId = item.id
@@ -683,10 +684,20 @@ class PlaybackViewModel
                                 startTimeTicks = null,
                                 deviceProfile =
                                     if (currentPlayer.value!!.backend == PlayerBackend.EXO_PLAYER) {
-                                        deviceProfileService.getOrCreateDeviceProfile(
-                                            preferences.appPreferences,
-                                            serverRepository.currentServer?.serverVersion,
-                                        )
+                                        deviceProfileService
+                                            .getOrCreateDeviceProfile(
+                                                preferences.appPreferences,
+                                                serverRepository.currentServer?.serverVersion,
+                                            ).let { profile ->
+                                                // Converted audio in AAC, which every TV decodes
+                                                if (audioToAac) {
+                                                    profile.copy(
+                                                        transcodingProfiles = profile.transcodingProfiles.map { it.copy(audioCodec = "aac") },
+                                                    )
+                                                } else {
+                                                    profile
+                                                }
+                                            }
                                     } else {
                                         mpvDeviceProfile
                                     },
@@ -1452,6 +1463,7 @@ class PlaybackViewModel
                             enableDirectStream = false,
                             allowAudioStreamCopy = false,
                             allowVideoStreamCopy = true,
+                            audioToAac = true,
                         )
                         withContext(WholphinDispatchers.Main) {
                             player.prepare()
