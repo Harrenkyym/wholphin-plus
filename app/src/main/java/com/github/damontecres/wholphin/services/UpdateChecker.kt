@@ -120,6 +120,22 @@ class UpdateChecker
         }
 
         /**
+         * Wholphin+: the release of the app's channel to offer now, if it is newer than this one and
+         * was not offered today. The TVs of the family update without anyone having to look for it.
+         */
+        suspend fun releaseToOffer(updateUrl: String): Release? {
+            val latest = getLatestRelease(updateUrl) ?: return null
+            if (!latest.version.isGreaterThan(getInstalledVersion()) || latest.downloadUrl == null) return null
+            val pref = PreferenceManager.getDefaultSharedPreferences(context)
+            val key = "plus_update_offered"
+            val today = java.time.LocalDate.now().toString()
+            val mark = "${latest.version} $today"
+            if (pref.getString(key, null) == mark) return null
+            pref.edit { putString(key, mark) }
+            return latest
+        }
+
+        /**
          * Get the currently installed version
          */
         fun getInstalledVersion(): Version {

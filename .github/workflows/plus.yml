@@ -26,7 +26,9 @@ concurrency:
 
 env:
   GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx12g -XX:MaxMetaspaceSize=1024m'"
-  TAG_NAME: plus
+  # Every build goes to the testing channel (Jaime's home). The stable channel («plus», the one the
+  # family's TVs follow) only changes when estable.yml copies a tested build there.
+  TAG_NAME: plus-pruebas
 
 jobs:
   build:

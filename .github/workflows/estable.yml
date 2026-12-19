@@ -1,0 +1,27 @@
+# Wholphin+: pass the build of the testing channel (plus-pruebas) to the stable one (plus), which the
+# TVs outside Jaime's home follow. Only by hand, once Jaime has tried it at home.
+name: Publicar estable
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  estable:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy plus-pruebas to plus
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir apks && cd apks
+          gh release download plus-pruebas -R "$REPO" -p '*.apk'
+          title=$(gh release view plus-pruebas -R "$REPO" --json name -q .name)
+          gh release view plus-pruebas -R "$REPO" --json body -q .body > ../notas.txt
+          gh release delete plus -R "$REPO" --cleanup-tag -y || true
+          gh release create plus -R "$REPO" --prerelease --latest=false --title "$title" \
+            -F ../notas.txt ./*.apk
+          echo "Estable: $title"

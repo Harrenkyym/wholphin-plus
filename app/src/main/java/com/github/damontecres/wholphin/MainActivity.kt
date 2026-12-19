@@ -81,6 +81,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -340,9 +341,15 @@ class MainActivity : AppCompatActivity() {
             val appPreferences = userPreferencesDataStore.data.first()
             if (UpdateChecker.ACTIVE && appPreferences.autoCheckForUpdates) {
                 try {
-                    updateChecker.maybeShowUpdateToast(
-                        appPreferences.updateUrl,
-                    )
+                    // Wholphin+: a newer version of the channel opens the update page by itself
+                    // (once a day at most); the person only presses «Instalar»
+                    if (updateChecker.releaseToOffer(appPreferences.updateUrl) != null) {
+                        withContext(Dispatchers.Main) {
+                            if (navigationManager.backStack.lastOrNull() != Destination.UpdateApp) {
+                                navigationManager.navigateTo(Destination.UpdateApp)
+                            }
+                        }
+                    }
                 } catch (ex: Exception) {
                     Timber.w(
                         ex,
