@@ -112,7 +112,12 @@ fun QuickDetailsWithExtraRatings(
         buildAnnotatedString {
             withCountries?.let { append(it.basic) }
             // Each rating with its icon before the number: FilmAffinity, IMDb, Rotten Tomatoes
-            appendPlusRatings(ratings.firstOrNull { it.short == "FA" }?.value, communityRating, criticRating)
+            appendPlusRatings(
+                ratings.firstOrNull { it.short == "FA" }?.value,
+                // The real IMDb rating, from the server: Jellyfin's community rating is FilmAffinity's
+                ratings.firstOrNull { it.short == "IMDb" }?.value?.toFloat(),
+                criticRating,
+            )
             if (timeRemaining != null) {
                 append(
                     "  •  Termina\u00A0a\u00A0las\u00A0" +
