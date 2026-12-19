@@ -47,6 +47,8 @@ data class PlusItemInfo(
     @SerialName("banderas") val flags: List<String> = emptyList(),
     @SerialName("generos") val genres: List<String> = emptyList(),
     @SerialName("nota_fa") val faRating: Double? = null,
+    /** The real IMDb rating: Jellyfin's community rating is FilmAffinity's */
+    @SerialName("nota_imdb") val imdbRating: Double? = null,
     @SerialName("destacado") val highlight: String? = null,
     @SerialName("reparto") val cast: List<String> = emptyList(),
     @SerialName("equipo") val crew: Map<String, List<String>> = emptyMap(),
@@ -128,6 +130,7 @@ fun PlusInfoTop(
     highlight: String?,
     onlyOriginal: Boolean = false,
     kind: String? = null,
+    imdbRating: Double? = null,
 ) {
     val details = item?.ui?.quickDetails
     val style = MaterialTheme.typography.titleSmall
@@ -145,7 +148,7 @@ fun PlusInfoTop(
                     append(basic)
                     if (countries.isNotEmpty()) append(DOT + countries.joinToString(" · "))
                 }
-                appendPlusRatings(faRating, item.data.communityRating, item.data.criticRating)
+                appendPlusRatings(faRating, imdbRating?.toFloat(), item.data.criticRating)
                 endsAt(item)?.let { append(DOT + it) }
             }
         Text(text, style = style, inlineContent = inline)
@@ -211,6 +214,7 @@ fun PlusRowHeaderInfo(
         item = item,
         countries = info.countriesWithFlags.take(2),
         faRating = info.faRating,
+        imdbRating = info.imdbRating,
         genres = info.genres,
         themes = info.themes.take(3),
         highlight = info.highlight,

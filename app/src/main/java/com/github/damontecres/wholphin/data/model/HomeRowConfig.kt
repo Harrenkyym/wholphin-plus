@@ -359,6 +359,8 @@ data class HeroSlide(
     val highlight: String? = null,
     val phrase: String? = null,
     val faRating: Double? = null,
+    /** The real IMDb rating (Jellyfin's community rating is FilmAffinity's) */
+    val imdbRating: Double? = null,
     val genres: List<String> = emptyList(),
     val themes: List<String> = emptyList(),
     /** With their flag in front ("🇺🇸 Estados Unidos") */

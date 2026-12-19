@@ -343,6 +343,7 @@ private fun HeroInfo(
             item = item,
             countries = slide?.countries.orEmpty(),
             faRating = slide?.faRating,
+            imdbRating = slide?.imdbRating,
             genres = slide?.genres.orEmpty(),
             themes = slide?.themes.orEmpty(),
             highlight = slide?.highlight,
