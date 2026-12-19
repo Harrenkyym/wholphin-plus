@@ -53,6 +53,9 @@ val MovieSortOptions =
         ItemSortBy.DATE_PLAYED,
         ItemSortBy.COMMUNITY_RATING,
         ItemSortBy.CRITIC_RATING,
+        // Wholphin+: IMDb rating and country (the app sorts by them, see PlusSortKeys)
+        com.github.damontecres.wholphin.util.PlusSortKeys.IMDB,
+        com.github.damontecres.wholphin.util.PlusSortKeys.COUNTRY,
         ItemSortBy.OFFICIAL_RATING,
         ItemSortBy.RUNTIME,
         ItemSortBy.PLAY_COUNT,
@@ -68,6 +71,9 @@ val SeriesSortOptions =
         ItemSortBy.SERIES_DATE_PLAYED,
         ItemSortBy.COMMUNITY_RATING,
         ItemSortBy.CRITIC_RATING,
+        // Wholphin+: IMDb rating and country (the app sorts by them, see PlusSortKeys)
+        com.github.damontecres.wholphin.util.PlusSortKeys.IMDB,
+        com.github.damontecres.wholphin.util.PlusSortKeys.COUNTRY,
         ItemSortBy.OFFICIAL_RATING,
         ItemSortBy.RANDOM,
     )
@@ -189,9 +195,14 @@ fun getStringRes(sort: ItemSortBy): Int =
 
         ItemSortBy.RANDOM -> R.string.sort_by_random
 
-        ItemSortBy.COMMUNITY_RATING -> R.string.community_rating
+        // Wholphin+: each rating by its name (the community rating is FilmAffinity's, the critics' is Rotten Tomatoes)
+        ItemSortBy.COMMUNITY_RATING -> R.string.plus_sort_filmaffinity
 
-        ItemSortBy.CRITIC_RATING -> R.string.critic_rating
+        ItemSortBy.VIDEO_BIT_RATE -> R.string.plus_sort_imdb
+
+        ItemSortBy.STUDIO -> R.string.plus_sort_country
+
+        ItemSortBy.CRITIC_RATING -> R.string.plus_sort_rotten
 
         ItemSortBy.OFFICIAL_RATING -> R.string.official_rating
 

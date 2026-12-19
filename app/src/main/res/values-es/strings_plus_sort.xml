@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plus_sort_filmaffinity">Nota de FilmAffinity</string>
+    <string name="plus_sort_imdb">Nota de IMDb</string>
+    <string name="plus_sort_rotten">Rotten Tomatoes</string>
+    <string name="plus_sort_country">País</string>
+</resources>
