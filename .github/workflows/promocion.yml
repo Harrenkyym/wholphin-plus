@@ -1,0 +1,79 @@
+name: Pasar a estable
+
+# Cada día: si la versión del canal de pruebas (la tele de casa de Jaime) lleva 3 días sin cambiar, es
+# distinta de la estable y no hay ningún aviso abierto con la etiqueta «parar», pasa sola al canal
+# estable (las teles de fuera). Si su base es una release oficial de Wholphin, antes se comprueba que
+# el autor no la haya retirado. Solo copia APK ya firmados: no compila ni usa la clave.
+# Para frenarlo: abrir un issue con la etiqueta «parar».
+
+on:
+  schedule:
+    - cron: "29 6 * * *"
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: estable
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  DIAS: 3
+
+jobs:
+  promocion:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: read
+    steps:
+      - name: ¿Toca pasar pruebas a estable?
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view plus-pruebas -R "$REPO" --json body,publishedAt,name > pruebas.json
+          gh release view plus -R "$REPO" --json body > estable.json || echo '{"body":""}' > estable.json
+          huella() { python3 -c "import json,re,sys; m=re.search(r'huella-fuente: (\w+)', json.load(open(sys.argv[1]))['body'] or ''); print(m.group(1) if m else '')" "$1"; }
+          hp=$(huella pruebas.json); he=$(huella estable.json)
+          etiqueta=$(python3 -c "import json,re; m=re.search(r'etiqueta: (v[\w.]+)', json.load(open('pruebas.json'))['body'] or ''); print(m.group(1) if m else '')")
+          edad=$(python3 -c "import json,datetime as d; p=d.datetime.fromisoformat(json.load(open('pruebas.json'))['publishedAt'].replace('Z','+00:00')); print((d.datetime.now(d.timezone.utc)-p).days)")
+          echo "Pruebas: $(jq -r .name pruebas.json) · huella ${hp:-?} · $edad días · base ${etiqueta:-main}"
+          if [ -z "$hp" ]; then echo "Pruebas sin huella (compilada antes del 20-12): se pasa a mano con estable.yml."; exit 0; fi
+          if [ "$hp" = "$he" ]; then echo "Estable ya es esta versión."; exit 0; fi
+          if [ "$edad" -lt "$DIAS" ]; then echo "Aún no: $edad de $DIAS días."; exit 0; fi
+          if [ -n "$(gh issue list -R "$REPO" -l parar -s open --json number -q '.[0].number')" ]; then
+            echo "Hay un aviso «parar» abierto: no se pasa."; exit 0; fi
+          if [ -n "$etiqueta" ]; then
+            curl -fsS -o /dev/null "https://api.github.com/repos/damontecres/Wholphin/releases/tags/$etiqueta" \
+              || { echo "::error::El autor ha retirado la release $etiqueta de Wholphin: no se pasa a estable."; exit 1; }
+          fi
+          mkdir apks && cd apks
+          gh release download plus-pruebas -R "$REPO" -p '*.apk'
+          gh release delete plus -R "$REPO" --cleanup-tag -y || true
+          gh release create plus -R "$REPO" --target plus/marca --prerelease --latest=false \
+            --title "$(jq -r .name ../pruebas.json)" --notes "$(jq -r .body ../pruebas.json)" ./*.apk
+          echo "Estable: $(jq -r .name ../pruebas.json)"
+
+  avisar:
+    needs: promocion
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Abrir un aviso (GitHub lo manda por correo)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create parado -R "$GITHUB_REPOSITORY" -c B60205 -d "Wholphin+ se ha parado" 2>/dev/null || true
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" -l parado -s open --json number -q '.[0].number')
+          texto="No se ha podido pasar Wholphin+ a estable: $RUN_URL. Las teles de fuera siguen con la última versión buena."
+          if [ -n "$n" ]; then gh issue comment "$n" -R "$GITHUB_REPOSITORY" -b "$texto"
+          else gh issue create -R "$GITHUB_REPOSITORY" -l parado -t "Wholphin+ se ha parado" -b "$texto"; fi

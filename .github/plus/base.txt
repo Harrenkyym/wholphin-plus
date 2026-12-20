@@ -1,0 +1,7 @@
+# Wholphin+: la base de Wholphin (damontecres/Wholphin) sobre la que se compila. FIJA: solo la cambia
+# wholphin-nueva.yml después de la cuarentena y las comprobaciones (o alguien a mano, a propósito).
+# sha: commit de upstream. etiqueta: release oficial de la que viene (vacía si no es una release).
+# version: la de esa base, para comparar con las releases nuevas.
+sha=58c660acbde0a4cfa39d09bab7632ad586c96a93
+etiqueta=
+version=1.1.2

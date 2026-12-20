@@ -1,0 +1,1 @@
+# Wholphin+: grupos de librerías (prefijo group:artifact) que se aceptan aunque no estén en GRUPOS_FIABLES.

@@ -1,0 +1,3 @@
+# Wholphin+: direcciones nuevas que ya se han mirado y se aceptan (una por línea, sin https://).
+# comparar.py para la compilación si el APK nuevo trae una dirección que no está en el APK estable
+# ni aquí.

@@ -1,0 +1,184 @@
+name: Wholphin nueva
+
+# Cada semana mira si el autor de Wholphin ha publicado una versión OFICIAL nueva (release etiquetada,
+# no lo que cambia a diario). Si tiene al menos 10 días (cuarentena: si alguien la hubiera trucado, en
+# ese tiempo suele descubrirse y retirarse) y pasa todas las comprobaciones, pasa a ser la base de
+# Wholphin+ y se compila para el canal de pruebas. Si algo no cuadra, se para y se abre un aviso
+# (GitHub lo manda por correo): las teles se quedan con la última versión buena.
+#
+# Comprobaciones: que fusione con todas las ramas plus/*; que no traiga librerías de grupos
+# desconocidos, ni fallos graves conocidos (base OSV) en lo que cambia, ni un Gradle que no sea el
+# oficial; que compile y pase las pruebas; y que el APK no pida permisos nuevos ni lleve direcciones
+# web nuevas frente al que tienen las teles.
+
+on:
+  schedule:
+    - cron: "43 5 * * 1"   # lunes
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx12g -XX:MaxMetaspaceSize=1024m'"
+  CUARENTENA_DIAS: 10
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      etiqueta: ${{ steps.buscar.outputs.etiqueta }}
+      sha: ${{ steps.buscar.outputs.sha }}
+      version: ${{ steps.buscar.outputs.version }}
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: ¿Hay una versión oficial nueva y ya fuera de cuarentena?
+        id: buscar
+        run: |
+          actual=$(sed -n 's/^version=//p' .github/plus/base.txt)
+          curl -fsSL "https://api.github.com/repos/damontecres/Wholphin/releases?per_page=30" > releases.json
+          python3 - "$actual" "$CUARENTENA_DIAS" >> "$GITHUB_OUTPUT" <<'PY'
+          import datetime as dt, json, re, sys
+          actual, dias = sys.argv[1], int(sys.argv[2])
+          def v(t):
+              m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", t or "")
+              return tuple(map(int, m.groups())) if m else None
+          oficiales = [r for r in json.load(open("releases.json"))
+                       if not r["draft"] and not r["prerelease"] and v(r["tag_name"])]
+          if not oficiales:
+              sys.exit(0)
+          r = max(oficiales, key=lambda r: v(r["tag_name"]))
+          if v(r["tag_name"]) <= v(actual):
+              print(f"Nada nuevo: la última oficial es {r['tag_name']} y la base es {actual}", file=sys.stderr)
+              sys.exit(0)
+          edad = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(r["published_at"].replace("Z", "+00:00"))
+          if edad.days < dias:
+              print(f"{r['tag_name']} en cuarentena: {edad.days} de {dias} días", file=sys.stderr)
+              sys.exit(0)
+          print(f"etiqueta={r['tag_name']}")
+          print("version=" + ".".join(map(str, v(r["tag_name"]))))
+          PY
+          et=$(sed -n 's/^etiqueta=//p' "$GITHUB_OUTPUT" | tail -1)
+          if [ -n "$et" ]; then
+            sha=$(git ls-remote https://github.com/damontecres/Wholphin.git "refs/tags/$et^{}" | cut -f1)
+            [ -n "$sha" ] || sha=$(git ls-remote https://github.com/damontecres/Wholphin.git "refs/tags/$et" | cut -f1)
+            echo "Candidata: $et ($sha)"
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          fi
+
+  probar:
+    needs: buscar
+    if: needs.buscar.outputs.etiqueta != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Sin caché de Gradle: lo que compile aquí una versión aún no aprobada no puede quedarse para
+      # las compilaciones normales.
+      - name: Setup JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: "platform-tools build-tools;36.0.0 ndk;29.0.14206865"
+
+      - name: Dependencias de la base actual
+        run: |
+          cp -r .github/plus "$RUNNER_TEMP/plus"
+          bash "$RUNNER_TEMP/plus/integrar.sh" "$(sed -n 's/^sha=//p' "$RUNNER_TEMP/plus/base.txt")"
+          { ./gradlew --no-daemon -q :app:dependencies --configuration defaultReleaseRuntimeClasspath
+            ./gradlew --no-daemon -q buildEnvironment; } > "$RUNNER_TEMP/antes.txt"
+          ./gradlew --no-daemon --stop || true
+
+      - name: Fusionar la versión nueva con todas las ramas plus/*
+        run: bash "$RUNNER_TEMP/plus/integrar.sh" "${{ needs.buscar.outputs.sha }}"
+
+      - name: Revisar las dependencias
+        run: |
+          { ./gradlew --no-daemon -q :app:dependencies --configuration defaultReleaseRuntimeClasspath
+            ./gradlew --no-daemon -q buildEnvironment; } > "$RUNNER_TEMP/despues.txt"
+          python3 "$RUNNER_TEMP/plus/dependencias.py" "$RUNNER_TEMP/antes.txt" "$RUNNER_TEMP/despues.txt" \
+            gradle/wrapper/gradle-wrapper.properties gradle/wrapper/gradle-wrapper.jar
+
+      - name: Compilar (sin claves) y pasar las pruebas
+        run: |
+          export PATH="$ANDROID_SDK_ROOT/ndk/29.0.14206865:$ANDROID_SDK_ROOT/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          ./gradlew --no-daemon assembleDefaultRelease testDefaultDebugUnitTest
+
+      - name: Comparar con el APK estable (permisos y direcciones nuevas)
+        run: |
+          mkdir -p "$RUNNER_TEMP/estable"
+          curl -fsSL -o "$RUNNER_TEMP/estable/Wholphin.apk" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/plus/Wholphin.apk"
+          nuevo=$(find app/build/outputs/apk -name '*.apk' ! -name '*-arm*' ! -name '*-x86*' | head -1)
+          python3 "$RUNNER_TEMP/plus/comparar.py" "$RUNNER_TEMP/estable/Wholphin.apk" "$nuevo" \
+            "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt2" "$RUNNER_TEMP/plus"
+
+  adoptar:
+    needs: [buscar, probar]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: plus/marca
+
+      - name: Nueva base de Wholphin y compilación para pruebas
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ETIQUETA: ${{ needs.buscar.outputs.etiqueta }}
+          SHA: ${{ needs.buscar.outputs.sha }}
+          VERSION: ${{ needs.buscar.outputs.version }}
+        run: |
+          git config user.name "wholphin-plus-ci"
+          git config user.email "wholphin-plus-ci@users.noreply.github.com"
+          sed -i "s/^sha=.*/sha=$SHA/; s/^etiqueta=.*/etiqueta=$ETIQUETA/; s/^version=.*/version=$VERSION/" .github/plus/base.txt
+          git add .github/plus/base.txt
+          git commit -m "Wholphin+: base de Wholphin $ETIQUETA (cuarentena y comprobaciones pasadas)"
+          for i in 1 2 3; do git pull --rebase -q origin plus/marca && git push origin HEAD:plus/marca && break; sleep 20; done
+          gh workflow run plus.yml -R "$GITHUB_REPOSITORY" --ref plus/marca
+
+  avisar:
+    needs: [buscar, probar, adoptar]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Abrir un aviso (GitHub lo manda por correo)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ETIQUETA: ${{ needs.buscar.outputs.etiqueta }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create parado -R "$GITHUB_REPOSITORY" -c B60205 -d "Wholphin+ se ha parado" 2>/dev/null || true
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" -l parado -s open --json number -q '.[0].number')
+          texto="La versión nueva de Wholphin ($ETIQUETA) no ha pasado las comprobaciones y no se usa: $RUN_URL. Las teles siguen con la última versión buena."
+          if [ -n "$n" ]; then gh issue comment "$n" -R "$GITHUB_REPOSITORY" -b "$texto"
+          else gh issue create -R "$GITHUB_REPOSITORY" -l parado -t "Wholphin+ se ha parado" -b "$texto"; fi

@@ -1,19 +1,25 @@
 name: Wholphin+ build
 
-# Builds Wholphin+ = upstream main (damontecres/Wholphin) + every `plus/*` branch of this repo.
-# Daily, by hand, and on every push to a `plus/*` branch. Publishes the APKs in the `plus`
-# pre-release, which is what the app's own updater (and Obtainium) read.
+# Compila Wholphin+ = la base FIJA de Wholphin (.github/plus/base.txt) + todas las ramas plus/* de este
+# repo, y la publica en el canal de pruebas (release `plus-pruebas`, la tele de casa de Jaime).
+# El canal estable (`plus`, las teles de fuera) lo cambia promocion.yml a los 3 días, o estable.yml a mano.
 #
-# A `plus/*` branch that no longer merges cleanly on top of upstream is left out of that build
-# (the others still ship) and is listed in the release notes, so the TV never stops updating.
+# Seguridad (auditoría del 19-12-2026): el código de terceros (Wholphin y sus librerías) se compila en
+# un trabajo SIN claves y SIN permiso de escritura. La clave de firma solo la ve el trabajo «firmar»,
+# que no ejecuta nada de terceros: solo apksigner, del SDK de GitHub, sobre los APK ya compilados.
 
 on:
   schedule:
-    - cron: "17 4 * * *"
+    - cron: "17 4 * * *"   # recoge cambios de las ramas plus/*; si nada ha cambiado, no compila
   workflow_dispatch:
+    inputs:
+      forzar:
+        description: "Compilar aunque nada haya cambiado"
+        type: boolean
+        default: false
   push:
     branches:
-      - plus/*
+      - plus/marca
 
 defaults:
   run:
@@ -24,94 +30,198 @@ concurrency:
   # Queue instead of cancelling: a cancelled run mails the owner for nothing.
   cancel-in-progress: false
 
+permissions: {}
+
 env:
   GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx12g -XX:MaxMetaspaceSize=1024m'"
-  # Every build goes to the testing channel (Jaime's home). The stable channel («plus», the one the
-  # family's TVs follow) only changes when estable.yml copies a tested build there.
   TAG_NAME: plus-pruebas
+  # Huella SHA-256 del certificado de firma de Wholphin+. Si la firma no da esta huella, no se publica.
+  HUELLA_FIRMA: 6ebdd57e73847bacce42cd90a7c124335c41325848ce0a6d53df48396642b490
 
 jobs:
-  build:
+  compilar:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      compilar: ${{ steps.huella.outputs.compilar }}
     steps:
       - name: Checkout the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0 # Need the tags to build
+          persist-credentials: false
 
-      - name: Merge upstream main and the plus/* branches
+      - name: ¿Ha cambiado algo?
+        id: huella
+        env:
+          FORZAR: ${{ inputs.forzar }}
         run: |
-          git config user.name "wholphin-plus-ci"
-          git config user.email "wholphin-plus-ci@users.noreply.github.com"
-          git remote add upstream https://github.com/damontecres/Wholphin.git
-          git fetch --force --tags upstream main
-          git fetch origin '+refs/heads/plus/*:refs/remotes/origin/plus/*'
-          git checkout -B integracion upstream/main
-          : > merged.txt
-          : > skipped.txt
-          for b in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/plus/*'); do
-            if git merge --no-edit --no-ff "$b"; then
-              echo "$b" >> merged.txt
-            else
-              git merge --abort
-              echo "$b" >> skipped.txt
-            fi
-          done
-          echo "Merged:"; cat merged.txt
-          echo "Skipped:"; cat skipped.txt
-          # The workflow itself comes from plus/marca: without it nothing is Wholphin+.
-          grep -qx 'origin/plus/marca' merged.txt
+          cp -r .github/plus "$RUNNER_TEMP/plus"
+          base=$(sed -n 's/^sha=//p' "$RUNNER_TEMP/plus/base.txt")
+          etiqueta=$(sed -n 's/^etiqueta=//p' "$RUNNER_TEMP/plus/base.txt")
+          huella=$(bash "$RUNNER_TEMP/plus/huella.sh" "$base")
+          echo "BASE=$base" >> "$GITHUB_ENV"
+          echo "ETIQUETA=$etiqueta" >> "$GITHUB_ENV"
+          echo "HUELLA=$huella" >> "$GITHUB_ENV"
+          actual=$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${TAG_NAME}" \
+            | python3 -c "import json,re,sys; m=re.search(r'huella-fuente: (\w+)', json.load(sys.stdin).get('body') or ''); print(m.group(1) if m else '')" || true)
+          echo "Huella nueva $huella · en pruebas ${actual:-ninguna}"
+          if [ "$huella" = "$actual" ] && [ "$FORZAR" != "true" ] && [ "$GITHUB_EVENT_NAME" != "push" ]; then
+            echo "Nada ha cambiado: no se compila."
+            echo "compilar=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "compilar=si" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - name: Base fija de Wholphin + ramas plus/*
+        if: steps.huella.outputs.compilar == 'si'
+        run: bash "$RUNNER_TEMP/plus/integrar.sh" "$BASE"
 
-      - name: Version name
+      - name: Setup JDK
+        if: steps.huella.outputs.compilar == 'si'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Setup Android SDK
+        if: steps.huella.outputs.compilar == 'si'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: "platform-tools build-tools;36.0.0 ndk;29.0.14206865"
+
+      - name: Compilar (sin claves) y pasar las pruebas
+        if: steps.huella.outputs.compilar == 'si'
         run: |
-          echo "LATEST_TAG=$(git describe --tags --match 'v*' --abbrev=0)" >> "$GITHUB_ENV"
+          export PATH="$ANDROID_SDK_ROOT/ndk/29.0.14206865:$ANDROID_SDK_ROOT/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
           echo "VERSION_NAME=$(git describe --tags --match 'v*' --long)" >> "$GITHUB_ENV"
+          echo "LATEST_TAG=$(git describe --tags --match 'v*' --abbrev=0)" >> "$GITHUB_ENV"
+          ./gradlew --no-daemon assembleDefaultRelease testDefaultDebugUnitTest
 
-      - name: Build release app
+      - name: Comparar con el APK estable (permisos y direcciones nuevas)
+        if: steps.huella.outputs.compilar == 'si'
+        run: |
+          mkdir -p "$RUNNER_TEMP/estable" salida
+          curl -fsSL -o "$RUNNER_TEMP/estable/Wholphin.apk" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/plus/Wholphin.apk"
+          nuevo=$(find app/build/outputs/apk -name '*.apk' ! -name '*-arm*' ! -name '*-x86*' | head -1)
+          echo "APK universal: $nuevo"
+          python3 "$RUNNER_TEMP/plus/comparar.py" "$RUNNER_TEMP/estable/Wholphin.apk" "$nuevo" \
+            "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt2" "$RUNNER_TEMP/plus"
+
+      - name: Preparar los APK sin firmar
+        if: steps.huella.outputs.compilar == 'si'
+        run: |
+          find app/build/outputs/apk -name '*.apk' -print0 |
+            while IFS= read -r -d '' f; do
+              largo="$(basename "$f" | sed 's/-unsigned//')"
+              corto="$(echo "$largo" | sed -E 's/-default-release-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-g[a-fA-F0-9]+-[0-9]+//')"
+              cp "$f" "salida/$largo"
+              cp "$f" "salida/$corto"
+            done
+          ls -l salida
+          {
+            echo "### Wholphin+ \`${VERSION_NAME}\`"
+            echo
+            echo "Wholphin \`${BASE:0:9}\`${ETIQUETA:+ (release $ETIQUETA)}, basado en ${LATEST_TAG}, más estas ramas:"
+            sed 's/^origin\//- `/; s/$/`/' merged.txt
+            echo
+            cat comparacion.md
+            echo
+            echo "<!-- huella-fuente: ${HUELLA} -->"
+            echo "<!-- base: ${BASE} -->"
+            echo "<!-- etiqueta: ${ETIQUETA} -->"
+          } > salida/notas.md
+          echo "$VERSION_NAME" > salida/version.txt
+
+      - name: Guardar los APK sin firmar
+        if: steps.huella.outputs.compilar == 'si'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sin-firmar
+          path: salida/
+          retention-days: 3
+
+  firmar:
+    needs: compilar
+    if: needs.compilar.outputs.compilar == 'si'
+    runs-on: ubuntu-latest
+    environment: firma
+    permissions: {}
+    steps:
+      - name: Bajar los APK sin firmar
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sin-firmar
+          path: apk
+
+      - name: Firmar y comprobar la huella
         env:
           KEY_ALIAS: "${{ secrets.KEY_ALIAS }}"
           KEY_PASSWORD: "${{ secrets.KEY_PASSWORD }}"
           KEY_STORE_PASSWORD: "${{ secrets.KEY_STORE_PASSWORD }}"
           SIGNING_KEY: "${{ secrets.SIGNING_KEY }}"
         run: |
-          ./gradlew assembleDefaultRelease
+          set -euo pipefail
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $bt"
+          ks="$RUNNER_TEMP/firma.p12"
+          umask 077
+          printf '%s' "$SIGNING_KEY" | base64 -d > "$ks"
+          trap 'rm -f "$ks"' EXIT
+          for f in apk/*.apk; do
+            "$bt/zipalign" -c -P 16 4 "$f" >/dev/null 2>&1 || { "$bt/zipalign" -f -P 16 4 "$f" "$f.al"; mv "$f.al" "$f"; }
+            "$bt/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEY_STORE_PASSWORD --key-pass env:KEY_PASSWORD "$f"
+            huella=$("$bt/apksigner" verify --print-certs "$f" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            [ "$huella" = "$HUELLA_FIRMA" ] || { echo "::error::$f firmado con otra clave ($huella)"; exit 1; }
+          done
+          rm -f apk/*.idsig
+          ls -l apk
 
-      - name: Verify signatures (fails, and nothing is published, if the signing secrets are missing)
-        run: |
-          find app/build/outputs/apk -name '*.apk' -print0 | xargs -t -0 -n1 ${{env.ANDROID_SDK_ROOT}}/build-tools/${{ env.BUILD_TOOLS_VERSION }}/apksigner verify --verbose --print-certs
+      - name: Guardar los APK firmados
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmados
+          path: apk/
+          retention-days: 3
 
-      - name: Copy APK to shorter names
-        run: |
-          find app/build/outputs/apk -name '*.apk' -print0 |
-            while IFS= read -r -d '' line; do
-              short_name="$(echo $line | sed -E 's/-default-release-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-g[a-fA-F0-9]+-[0-9]+//')"
-              echo "$line => $short_name"
-              cp "$line" "$short_name"
-            done
-          find app/build/outputs/apk -name '*.apk' -print0 | xargs -0 sha256sum
+  publicar:
+    needs: firmar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Bajar los APK firmados
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: firmados
+          path: apk
 
-      - name: Publish the plus pre-release
+      - name: Publicar en el canal de pruebas
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          shopt -s globstar
-          {
-            echo "### Wholphin+ \`${VERSION_NAME}\`"
-            echo
-            echo "Wholphin (upstream \`main\`, based on ${LATEST_TAG}) plus these branches:"
-            sed 's/^origin\//- `/; s/$/`/' merged.txt
-            if [ -s skipped.txt ]; then
-              echo
-              echo "**Left out of this build (they no longer merge on upstream):**"
-              sed 's/^origin\//- `/; s/$/`/' skipped.txt
-            fi
-          } > ci_release_note.txt
+          sha256sum apk/*.apk
           gh release delete -R "$GITHUB_REPOSITORY" "$TAG_NAME" --cleanup-tag -y || true
-          gh release create -R "$GITHUB_REPOSITORY" "$TAG_NAME" \
-            --prerelease --latest=false --title "$VERSION_NAME" -F ci_release_note.txt \
-            app/build/outputs/apk/**/*.apk
+          gh release create -R "$GITHUB_REPOSITORY" "$TAG_NAME" --target plus/marca \
+            --prerelease --latest=false --title "$(cat apk/version.txt)" -F apk/notas.md apk/*.apk
+
+  avisar:
+    needs: [compilar, firmar, publicar]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Abrir un aviso (GitHub lo manda por correo)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create parado -R "$GITHUB_REPOSITORY" -c B60205 -d "Wholphin+ se ha parado" 2>/dev/null || true
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" -l parado -s open --json number -q '.[0].number')
+          texto="La compilación de Wholphin+ se ha parado: $RUN_URL. Las teles siguen con la última versión buena."
+          if [ -n "$n" ]; then gh issue comment "$n" -R "$GITHUB_REPOSITORY" -b "$texto"
+          else gh issue create -R "$GITHUB_REPOSITORY" -l parado -t "Wholphin+ se ha parado" -b "$texto"; fi
