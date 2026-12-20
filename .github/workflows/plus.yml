@@ -186,8 +186,10 @@ jobs:
             "$bt/zipalign" -c -P 16 4 "$f" >/dev/null 2>&1 || { "$bt/zipalign" -f -P 16 4 "$f" "$f.al"; mv "$f.al" "$f"; }
             "$bt/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
               --ks-pass env:KEY_STORE_PASSWORD --key-pass env:KEY_PASSWORD "$f"
-            huella=$("$bt/apksigner" verify --print-certs "$f" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-            [ "$huella" = "$HUELLA_FIRMA" ] || { echo "::error::$f firmado con otra clave ($huella)"; exit 1; }
+            "$bt/apksigner" verify --print-certs "$f" 2>/dev/null > verif.txt || { echo "::error::$f no se verifica"; cat verif.txt; exit 1; }
+            huellas=$(sed -n 's/.*certificate SHA-256 digest: //p' verif.txt | sort -u)
+            [ "$huellas" = "$HUELLA_FIRMA" ] || { echo "::error::$f firmado con otra clave"; grep -i digest verif.txt; exit 1; }
+            rm -f verif.txt
           done
           rm -f apk/*.idsig
           ls -l apk
