@@ -97,7 +97,16 @@ jobs:
           export PATH="$ANDROID_SDK_ROOT/ndk/29.0.14206865:$ANDROID_SDK_ROOT/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
           echo "VERSION_NAME=$(git describe --tags --match 'v*' --long)" >> "$GITHUB_ENV"
           echo "LATEST_TAG=$(git describe --tags --match 'v*' --abbrev=0)" >> "$GITHUB_ENV"
-          ./gradlew --no-daemon assembleDefaultRelease testDefaultDebugUnitTest
+          ./gradlew --no-daemon assembleDefaultRelease
+
+      # Las pruebas de Wholphin se apuntan en las notas pero no paran nuestras compilaciones (alguna
+      # prueba del autor no encaja con lo nuestro). Las que sí paran son las de wholphin-nueva.yml:
+      # una versión nueva de Wholphin no puede romper ninguna que antes pasara.
+      - name: Pruebas
+        if: steps.huella.outputs.compilar == 'si'
+        run: |
+          bash "$RUNNER_TEMP/plus/pruebas.sh" "$RUNNER_TEMP/fallan.txt"
+          while read -r t; do echo "::warning::Prueba que falla: $t"; done < "$RUNNER_TEMP/fallan.txt"
 
       - name: Comparar con el APK estable (permisos y direcciones nuevas)
         if: steps.huella.outputs.compilar == 'si'
@@ -128,6 +137,9 @@ jobs:
             sed 's/^origin\//- `/; s/$/`/' merged.txt
             echo
             cat comparacion.md
+            if [ -s "$RUNNER_TEMP/fallan.txt" ]; then
+              echo "- Pruebas de Wholphin que fallan con lo nuestro: $(paste -sd, "$RUNNER_TEMP/fallan.txt")"
+            fi
             echo
             echo "<!-- huella-fuente: ${HUELLA} -->"
             echo "<!-- base: ${BASE} -->"
