@@ -341,14 +341,11 @@ class MainActivity : AppCompatActivity() {
             val appPreferences = userPreferencesDataStore.data.first()
             if (UpdateChecker.ACTIVE && appPreferences.autoCheckForUpdates) {
                 try {
-                    // Wholphin+: a newer version of the channel opens the update page by itself
-                    // (once a day at most); the person only presses «Instalar»
-                    if (updateChecker.releaseToOffer(appPreferences.updateUrl) != null) {
-                        withContext(Dispatchers.Main) {
-                            if (navigationManager.backStack.lastOrNull() != Destination.UpdateApp) {
-                                navigationManager.navigateTo(Destination.UpdateApp)
-                            }
-                        }
+                    // Wholphin+: a newer version of the channel shows a plain notice (once a day at
+                    // most): «Nueva actualización disponible», «Actualizar» or «Ahora no»
+                    val release = updateChecker.releaseToOffer(appPreferences.updateUrl)
+                    if (release != null) {
+                        withContext(Dispatchers.Main) { offerUpdate(release) }
                     }
                 } catch (ex: Exception) {
                     Timber.w(
@@ -358,6 +355,41 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** Wholphin+: the plain update notice; «Actualizar» downloads and opens the system installer */
+    private fun offerUpdate(release: com.github.damontecres.wholphin.services.Release) {
+        if (isFinishing || isDestroyed) return
+        android.app.AlertDialog
+            .Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Nueva actualización disponible")
+            .setMessage("Hay una versión nueva de Wholphin+.")
+            .setPositiveButton("Actualizar") { _, _ ->
+                if (!updateChecker.hasPermissions()) {
+                    // The first time, the system has to allow installing apps: the page explains it
+                    navigationManager.navigateTo(Destination.UpdateApp)
+                    return@setPositiveButton
+                }
+                android.widget.Toast.makeText(this, "Descargando la actualización…", android.widget.Toast.LENGTH_LONG).show()
+                lifecycleScope.launchDefault {
+                    try {
+                        updateChecker.installRelease(
+                            release,
+                            object : com.github.damontecres.wholphin.services.DownloadCallback {
+                                override fun contentLength(contentLength: Long) {}
+
+                                override fun bytesDownloaded(bytes: Long) {}
+                            },
+                        )
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Update download")
+                        withContext(Dispatchers.Main) { navigationManager.navigateTo(Destination.UpdateApp) }
+                    }
+                }
+            }.setNegativeButton("Ahora no", null)
+            .show()
+            .getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+            ?.requestFocus()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
