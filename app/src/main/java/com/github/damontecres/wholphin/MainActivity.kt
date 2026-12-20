@@ -166,6 +166,18 @@ class MainActivity : AppCompatActivity() {
         instance = this
         Timber.i("MainActivity.onCreate: savedInstanceState is null=${savedInstanceState == null}")
         lifecycle.addObserver(playbackLifecycleObserver)
+        // Wholphin+: the moment for the update notice (TV turned on, or the app idle a while)
+        registerReceiver(screenOn, android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_ON))
+        lifecycleScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(30_000)
+                if (System.currentTimeMillis() - lastInput > 5 * 60_000 &&
+                    lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                ) {
+                    maybeOfferUpdate()
+                }
+            }
+        }
 
         val backStackStr = savedInstanceState?.getString(KEY_BACK_STACK)
         val restoredBackStack =
@@ -288,6 +300,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        lastInput = System.currentTimeMillis()
         if (screensaverService.state.value.run { show || showDim }) {
             screensaverService.stop(false)
             screensaverService.pulse()
@@ -341,11 +354,14 @@ class MainActivity : AppCompatActivity() {
             val appPreferences = userPreferencesDataStore.data.first()
             if (UpdateChecker.ACTIVE && appPreferences.autoCheckForUpdates) {
                 try {
-                    // Wholphin+: a newer version of the channel shows a plain notice (once a day at
-                    // most): «Nueva actualización disponible», «Actualizar» or «Ahora no»
-                    val release = updateChecker.releaseToOffer(appPreferences.updateUrl)
+                    // Wholphin+: the new version is downloaded quietly; the notice waits for a
+                    // moment when nobody is watching (see maybeOfferUpdate)
+                    val release = updateChecker.newerRelease(appPreferences.updateUrl)
                     if (release != null) {
-                        withContext(Dispatchers.Main) { offerUpdate(release) }
+                        updateChecker.downloadQuietly(release)?.let { file ->
+                            pendingUpdate = release to file
+                            withContext(Dispatchers.Main) { if (justWoke()) maybeOfferUpdate() }
+                        }
                     }
                 } catch (ex: Exception) {
                     Timber.w(
@@ -357,34 +373,50 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Wholphin+: the plain update notice; «Actualizar» downloads and opens the system installer */
-    private fun offerUpdate(release: com.github.damontecres.wholphin.services.Release) {
-        if (isFinishing || isDestroyed) return
+    /** Wholphin+: a downloaded update waiting for its moment, and when the remote was last used */
+    private var pendingUpdate: Pair<com.github.damontecres.wholphin.services.Release, java.io.File>? = null
+    private var lastInput = System.currentTimeMillis()
+    private var screenOnAt = 0L
+    private val screenOn =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(
+                context: android.content.Context?,
+                intent: android.content.Intent?,
+            ) {
+                screenOnAt = System.currentTimeMillis()
+                // The TV has just been turned on with the app in front: a good moment
+                window?.decorView?.postDelayed({
+                    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) maybeOfferUpdate()
+                }, 3_000)
+            }
+        }
+
+    private fun justWoke() = System.currentTimeMillis() - screenOnAt < 60_000
+
+    private fun watching(): Boolean =
+        navigationManager.backStack.lastOrNull().let {
+            it is Destination.Playback || it is Destination.PlaybackList
+        }
+
+    /**
+     * Wholphin+ (Jaime 20-12): the notice «Nueva actualización disponible» only when nobody is watching:
+     * when the TV has just been turned on, or after the app has gone a while untouched. Never right
+     * when someone opens it to watch something, nor during playback. Once a day at most.
+     */
+    private fun maybeOfferUpdate() {
+        val (release, file) = pendingUpdate ?: return
+        if (isFinishing || isDestroyed || watching() || updateChecker.offeredToday(release)) return
+        updateChecker.markOffered(release)
         android.app.AlertDialog
             .Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Nueva actualización disponible")
             .setMessage("Hay una versión nueva de Wholphin+.")
             .setPositiveButton("Actualizar") { _, _ ->
-                if (!updateChecker.hasPermissions()) {
-                    // The first time, the system has to allow installing apps: the page explains it
+                try {
+                    updateChecker.installFile(file)
+                } catch (ex: Exception) {
+                    Timber.w(ex, "Update install")
                     navigationManager.navigateTo(Destination.UpdateApp)
-                    return@setPositiveButton
-                }
-                android.widget.Toast.makeText(this, "Descargando la actualización…", android.widget.Toast.LENGTH_LONG).show()
-                lifecycleScope.launchDefault {
-                    try {
-                        updateChecker.installRelease(
-                            release,
-                            object : com.github.damontecres.wholphin.services.DownloadCallback {
-                                override fun contentLength(contentLength: Long) {}
-
-                                override fun bytesDownloaded(bytes: Long) {}
-                            },
-                        )
-                    } catch (ex: Exception) {
-                        Timber.w(ex, "Update download")
-                        withContext(Dispatchers.Main) { navigationManager.navigateTo(Destination.UpdateApp) }
-                    }
                 }
             }.setNegativeButton("Ahora no", null)
             .show()
@@ -412,6 +444,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        try {
+            unregisterReceiver(screenOn)
+        } catch (_: Exception) {
+        }
         super.onDestroy()
         Timber.d("onDestroy")
     }

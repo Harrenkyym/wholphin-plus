@@ -123,16 +123,47 @@ class UpdateChecker
          * Wholphin+: the release of the app's channel to offer now, if it is newer than this one and
          * was not offered today. The TVs of the family update without anyone having to look for it.
          */
-        suspend fun releaseToOffer(updateUrl: String): Release? {
+        suspend fun newerRelease(updateUrl: String): Release? {
             val latest = getLatestRelease(updateUrl) ?: return null
             if (!latest.version.isGreaterThan(getInstalledVersion()) || latest.downloadUrl == null) return null
-            val pref = PreferenceManager.getDefaultSharedPreferences(context)
-            val key = "plus_update_offered"
-            val today = java.time.LocalDate.now().toString()
-            val mark = "${latest.version} $today"
-            if (pref.getString(key, null) == mark) return null
-            pref.edit { putString(key, mark) }
             return latest
+        }
+
+        /** Whether the notice for [release] was already shown today («Ahora no» waits until tomorrow) */
+        fun offeredToday(release: Release): Boolean =
+            PreferenceManager.getDefaultSharedPreferences(context).getString("plus_update_offered", null) ==
+                "${release.version} ${java.time.LocalDate.now()}"
+
+        fun markOffered(release: Release) {
+            PreferenceManager.getDefaultSharedPreferences(context).edit {
+                putString("plus_update_offered", "${release.version} ${java.time.LocalDate.now()}")
+            }
+        }
+
+        /**
+         * Wholphin+ (Jaime 20-12): the new version is downloaded quietly into the app's cache, so the
+         * notice only appears once it is ready and installing takes a moment.
+         */
+        suspend fun downloadQuietly(release: Release): File? =
+            withContext(WholphinDispatchers.IO) {
+                val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+                val target = File(dir, "Wholphin-${release.version}.apk")
+                if (target.exists() && target.length() > 0) return@withContext target
+                dir.listFiles()?.forEach { it.delete() }
+                val partial = File(dir, "download.part")
+                okHttpClient.newCall(Request.Builder().url(release.downloadUrl!!).get().build()).execute().use {
+                    if (!it.isSuccessful) return@withContext null
+                    partial.outputStream().use { out -> it.body.byteStream().use { input -> input.copyTo(out) } }
+                }
+                if (partial.renameTo(target)) target else null
+            }
+
+        /** Opens the system installer for an apk downloaded by [downloadQuietly] */
+        fun installFile(file: File) {
+            val intent = Intent(Intent.ACTION_INSTALL_PACKAGE)
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            intent.data = FileProvider.getUriForFile(context, context.packageName + ".provider", file)
+            context.startActivity(intent)
         }
 
         /**
