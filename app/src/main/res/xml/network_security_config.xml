@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Wholphin+ (auditoría 19-12-2026): nada sin cifrar fuera de casa. Si alguien escribe
+     http://jellyfin.… al dar de alta una tele, la contraseña no sale en claro: la conexión falla y hay
+     que usar https://. Solo se admite http hacia el NAS de casa y el propio aparato. Tampoco se aceptan
+     certificados instalados por el usuario (un certificado así permitiría espiar el tráfico). -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system"/>
-            <certificates src="user"/>
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.1.234</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
 </network-security-config>
