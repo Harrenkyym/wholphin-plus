@@ -131,15 +131,16 @@ private fun List<Person>.withJobs(): List<Person> =
                     .flatMap { p ->
                         val job =
                             when (p.type) {
-                                org.jellyfin.sdk.model.api.PersonKind.WRITER -> "Guionista"
-                                org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> p.role?.takeIf { it == "Director" || it == "Directora" } ?: "Director"
+                                org.jellyfin.sdk.model.api.PersonKind.WRITER -> "Guion"
+                                org.jellyfin.sdk.model.api.PersonKind.DIRECTOR -> "Dirección"
                                 org.jellyfin.sdk.model.api.PersonKind.PRODUCER -> "Producción"
                                 org.jellyfin.sdk.model.api.PersonKind.COMPOSER -> "Música"
                                 org.jellyfin.sdk.model.api.PersonKind.EDITOR -> "Montaje"
                                 org.jellyfin.sdk.model.api.PersonKind.AUTHOR -> "Obra original"
                                 else -> p.role
                             }
-                        job.orEmpty().split(" · ").filter { it.isNotBlank() }.map { jobOrder(p.type) to it }
+                        // By job, like "Producción" (Jaime 21-12): "Guion", not "Guionista"
+                        job.orEmpty().replace("Guionista", "Guion").split(" · ").filter { it.isNotBlank() }.map { jobOrder(p.type) to it }
                     }.sortedBy { it.first }
                     .distinctBy { it.second }
             (jobs.firstOrNull()?.first ?: 6) to same.first().copy(role = jobs.joinToString(" · ") { it.second })
