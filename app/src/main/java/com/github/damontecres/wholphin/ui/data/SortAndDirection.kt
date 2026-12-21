@@ -59,7 +59,6 @@ val MovieSortOptions =
         com.github.damontecres.wholphin.util.PlusSortKeys.COUNTRY,
         ItemSortBy.RUNTIME,
         ItemSortBy.PLAY_COUNT,
-        ItemSortBy.RANDOM,
     )
 
 val SeriesSortOptions =
@@ -75,7 +74,6 @@ val SeriesSortOptions =
         // Wholphin+: IMDb rating and country (the app sorts by them, see PlusSortKeys)
         com.github.damontecres.wholphin.util.PlusSortKeys.IMDB,
         com.github.damontecres.wholphin.util.PlusSortKeys.COUNTRY,
-        ItemSortBy.RANDOM,
     )
 
 val EpisodeSortOptions =
