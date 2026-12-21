@@ -185,6 +185,8 @@ fun PlaybackPageContent(
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     LaunchedEffect(playbackSpeed) { player.setPlaybackSpeed(playbackSpeed) }
 
+    // Wholphin+: each title starts with the sound where it is
+    LaunchedEffect(state.currentPlayback?.item?.id) { com.github.damontecres.wholphin.util.PlusAudioDelay.set(0) }
     LaunchedEffect(state.currentPlayback?.subtitleDelay) {
         (player as? MpvPlayer)?.subtitleDelay =
             state.currentPlayback?.subtitleDelay ?: Duration.ZERO

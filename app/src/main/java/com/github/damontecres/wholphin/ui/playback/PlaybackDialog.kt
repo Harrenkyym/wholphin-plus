@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +63,7 @@ enum class PlaybackDialogType {
     PLAYBACK_SPEED,
     VIDEO_SCALE,
     SUBTITLE_DELAY,
+    AUDIO_DELAY,
     BITRATE,
 }
 
@@ -163,6 +165,18 @@ fun PlaybackDialog(
                                 data = PlaybackDialogType.SUBTITLE_DELAY,
                                 headline = stringResource(R.string.subtitle_delay),
                                 supporting = settings.subtitleDelay.toString(),
+                            ),
+                        )
+                    }
+                    // Wholphin+: move the sound against the picture
+                    if (!enableSubtitleDelay) {
+                        val audioDelay by com.github.damontecres.wholphin.util.PlusAudioDelay.delayMs
+                            .collectAsState()
+                        add(
+                            BottomDialogItem(
+                                data = PlaybackDialogType.AUDIO_DELAY,
+                                headline = "Retraso del audio",
+                                supporting = com.github.damontecres.wholphin.util.PlusAudioDelay.label(audioDelay),
                             ),
                         )
                     }
@@ -279,6 +293,27 @@ fun PlaybackDialog(
                         onChangeDelay = onChangeSubtitleDelay,
                         modifier = Modifier.padding(8.dp),
                     )
+                }
+            }
+        }
+
+        PlaybackDialogType.AUDIO_DELAY -> {
+            Dialog(
+                onDismissRequest = onDismissRequest,
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                val dialogWindowProvider = LocalView.current.parent as? DialogWindowProvider
+                dialogWindowProvider?.window?.setDimAmount(0f)
+                Box(
+                    modifier =
+                        Modifier
+                            .wrapContentSize()
+                            .background(
+                                AppColors.TransparentBlack50,
+                                shape = RoundedCornerShape(16.dp),
+                            ),
+                ) {
+                    PlusAudioDelayControls(Modifier.padding(8.dp))
                 }
             }
         }
@@ -549,5 +584,42 @@ fun StreamChoiceBottomDialog(
                 }
             }
         }
+    }
+}
+
+/** Wholphin+: «Retraso del audio» in steps of 100 ms (and 1 s); + the sound later, - earlier */
+@Composable
+private fun PlusAudioDelayControls(modifier: Modifier = Modifier) {
+    val delay by com.github.damontecres.wholphin.util.PlusAudioDelay.delayMs
+        .collectAsState()
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { focus.tryRequestFocus() }
+    androidx.compose.foundation.layout.Column(
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+        modifier = modifier,
+    ) {
+        androidx.tv.material3.Text(
+            "Retraso del audio: " + com.github.damontecres.wholphin.util.PlusAudioDelay.label(delay),
+            color = androidx.tv.material3.MaterialTheme.colorScheme.onSurface,
+        )
+        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            listOf(-1000L to "-1 s", -100L to "-100 ms").forEach { (d, t) ->
+                SubtitleDelayButton(text = t, onClick = { com.github.damontecres.wholphin.util.PlusAudioDelay.change(d) })
+            }
+            SubtitleDelayButton(
+                text = "Restablecer",
+                onClick = { com.github.damontecres.wholphin.util.PlusAudioDelay.set(0) },
+                modifier = Modifier.focusRequester(focus),
+            )
+            listOf(100L to "+100 ms", 1000L to "+1 s").forEach { (d, t) ->
+                SubtitleDelayButton(text = t, onClick = { com.github.damontecres.wholphin.util.PlusAudioDelay.change(d) })
+            }
+        }
+        androidx.tv.material3.Text(
+            "«+» el sonido llega más tarde · «-» llega antes",
+            style = androidx.tv.material3.MaterialTheme.typography.bodySmall,
+            color = androidx.tv.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = .7f),
+        )
     }
 }
