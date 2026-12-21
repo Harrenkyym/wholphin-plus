@@ -186,10 +186,26 @@ fun AwardsSection(
         val lines = if (showAll) b.lines else b.lines.take(VISIBLE_LINES)
         lines.forEach { line -> AwardLineRow(line, onClick = { viewModel.open(line) }) }
         if (!showAll && b.lines.size > VISIBLE_LINES) {
+            // Same discreet focus as the lines, and as wide, so going down reaches it
             Surface(
                 onClick = { showAll = true },
                 shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
-                modifier = Modifier.padding(top = 4.dp),
+                colors =
+                    ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        focusedContainerColor = Color.White.copy(alpha = 0.12f),
+                        focusedContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                border =
+                    ClickableSurfaceDefaults.border(
+                        focusedBorder =
+                            androidx.tv.material3.Border(
+                                androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
+                            ),
+                    ),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             ) {
                 Text(
                     "Ver todos (${b.lines.size})",
@@ -228,7 +244,6 @@ private fun AwardLineRow(
         }
     Surface(
         onClick = onClick,
-        enabled = line.linkId != null,
         shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
         // A discreet focus: a soft highlight, no zoom (the year stays visible)
         colors =
