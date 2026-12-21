@@ -28,7 +28,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-private val delayIncrements = listOf(50.milliseconds, 250.milliseconds, 1.seconds)
+// Wholphin+ (Jaime 21-12): steps of 100 ms, like the audio
+private val delayIncrements = listOf(100.milliseconds, 1.seconds)
 
 /**
  * Shows buttons for adding to or subtracting from the given [Duration], ie subtitle delay

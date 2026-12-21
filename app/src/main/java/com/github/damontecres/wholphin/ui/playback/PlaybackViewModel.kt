@@ -1430,7 +1430,14 @@ class PlaybackViewModel
         }
 
         override fun onCues(cueGroup: CueGroup) {
+            // Wholphin+: while the subtitles are moved, the app shows them itself
+            if (com.github.damontecres.wholphin.util.PlusSubtitleShift.active) return
             _state.update { it.copy(subtitleCues = cueGroup.cues) }
+        }
+
+        /** Wholphin+: the subtitle lines the app shows itself while they are moved */
+        fun showShiftedCues(cues: List<androidx.media3.common.text.Cue>) {
+            if (state.value.subtitleCues != cues) _state.update { it.copy(subtitleCues = cues) }
         }
 
         /** Wholphin+: the item whose audio was already sent to be converted after a decoder error */

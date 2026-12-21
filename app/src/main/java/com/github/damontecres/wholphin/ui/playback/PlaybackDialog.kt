@@ -169,7 +169,7 @@ fun PlaybackDialog(
                         )
                     }
                     // Wholphin+: move the sound against the picture
-                    if (!enableSubtitleDelay) {
+                    run {
                         val audioDelay by com.github.damontecres.wholphin.util.PlusAudioDelay.delayMs
                             .collectAsState()
                         add(

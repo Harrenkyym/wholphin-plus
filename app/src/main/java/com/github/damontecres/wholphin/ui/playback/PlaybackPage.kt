@@ -191,6 +191,38 @@ fun PlaybackPageContent(
         (player as? MpvPlayer)?.subtitleDelay =
             state.currentPlayback?.subtitleDelay ?: Duration.ZERO
     }
+    // Wholphin+: with the normal player, moved subtitles are shown by the app itself, by position
+    val shiftPlayback = state.currentPlayback
+    LaunchedEffect(
+        shiftPlayback?.subtitleDelay,
+        shiftPlayback?.subtitleIndex,
+        shiftPlayback?.item?.id,
+        shiftPlayback?.mediaSourceInfo?.id,
+    ) {
+        val shift = com.github.damontecres.wholphin.util.PlusSubtitleShift
+        val delayMs = shiftPlayback?.subtitleDelay?.inWholeMilliseconds ?: 0L
+        val index = shiftPlayback?.subtitleIndex
+        val sourceId = shiftPlayback?.mediaSourceInfo?.id
+        val textSub =
+            shiftPlayback?.mediaSourceInfo?.mediaStreams?.firstOrNull { it.index == index }?.isTextSubtitleStream == true
+        if (player is MpvPlayer || delayMs == 0L || index == null || index < 0 || sourceId == null || !textSub) {
+            if (shift.active) {
+                shift.active = false
+                viewModel.showShiftedCues(emptyList())
+            }
+            return@LaunchedEffect
+        }
+        if (!shift.load(viewModel.api, shiftPlayback.item.id, sourceId, index)) return@LaunchedEffect
+        shift.active = true
+        try {
+            while (true) {
+                viewModel.showShiftedCues(shift.cuesAt(player.currentPosition, delayMs))
+                delay(100)
+            }
+        } finally {
+            shift.active = false
+        }
+    }
 
     val presentationState = rememberPresentationState(player, false)
     val playbackState by rememberPlayerState(player)
@@ -786,7 +818,8 @@ fun PlaybackPageContent(
             },
             onPlaybackActionClick = onPlaybackActionClick,
             onChangeSubtitleDelay = { viewModel.updateSubtitleDelay(it) },
-            enableSubtitleDelay = player is MpvPlayer,
+            // Wholphin+: also with the normal player (PlusSubtitleShift)
+            enableSubtitleDelay = true,
             enableVideoScale = player !is MpvPlayer,
         )
     }
