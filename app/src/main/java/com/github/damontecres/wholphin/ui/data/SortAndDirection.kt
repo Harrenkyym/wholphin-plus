@@ -46,6 +46,7 @@ fun SortAndDirection.letterPosition(
     }
 
 val MovieSortOptions =
+    // Wholphin+ (Jaime 19-12): without «Clasificación parental» and «Aleatorio»
     listOf(
         ItemSortBy.SORT_NAME,
         ItemSortBy.PREMIERE_DATE,
@@ -56,13 +57,13 @@ val MovieSortOptions =
         // Wholphin+: IMDb rating and country (the app sorts by them, see PlusSortKeys)
         com.github.damontecres.wholphin.util.PlusSortKeys.IMDB,
         com.github.damontecres.wholphin.util.PlusSortKeys.COUNTRY,
-        ItemSortBy.OFFICIAL_RATING,
         ItemSortBy.RUNTIME,
         ItemSortBy.PLAY_COUNT,
         ItemSortBy.RANDOM,
     )
 
 val SeriesSortOptions =
+    // Wholphin+ (Jaime 19-12): without «Clasificación parental» and «Aleatorio»
     listOf(
         ItemSortBy.SORT_NAME,
         ItemSortBy.PREMIERE_DATE,
@@ -74,7 +75,6 @@ val SeriesSortOptions =
         // Wholphin+: IMDb rating and country (the app sorts by them, see PlusSortKeys)
         com.github.damontecres.wholphin.util.PlusSortKeys.IMDB,
         com.github.damontecres.wholphin.util.PlusSortKeys.COUNTRY,
-        ItemSortBy.OFFICIAL_RATING,
         ItemSortBy.RANDOM,
     )
 
