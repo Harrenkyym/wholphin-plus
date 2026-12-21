@@ -209,9 +209,12 @@ fun PersonAwards(
                 }
             Surface(
                 onClick = { viewModel.open(line) },
-                enabled = line.workId != null,
+                // Every line can take the focus (Jaime 21-12), with the same discreet frame as the
+                // title's awards; the ones without a film in the library just do nothing
                 shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent),
+                colors = plusAwardColors(),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                border = plusAwardBorder(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
@@ -226,10 +229,14 @@ fun PersonAwards(
             }
         }
         if (!showAll && b.lines.size > PERSON_AWARD_LINES) {
+            // As wide as the lines: going down from the last one lands here, not on the filmography
             Surface(
                 onClick = { showAll = true },
                 shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
-                modifier = Modifier.padding(top = 4.dp),
+                colors = plusAwardColors(),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                border = plusAwardBorder(),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             ) {
                 Text(
                     "Ver todos (${b.lines.size})",
@@ -240,3 +247,23 @@ fun PersonAwards(
         }
     }
 }
+
+/** The discreet focus of the awards lines: a soft highlight and a thin frame, no white band, no zoom */
+@Composable
+fun plusAwardColors() =
+    ClickableSurfaceDefaults.colors(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedContainerColor = Color.White.copy(alpha = 0.12f),
+        focusedContentColor = MaterialTheme.colorScheme.onSurface,
+        disabledContainerColor = Color.Transparent,
+    )
+
+@Composable
+fun plusAwardBorder() =
+    ClickableSurfaceDefaults.border(
+        focusedBorder =
+            androidx.tv.material3.Border(
+                androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
+            ),
+    )
