@@ -298,6 +298,19 @@ fun DestinationContent(
 
         is Destination.FilteredCollection -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
+            // Wholphin+: the results of the advanced filter keep it behind the filter button
+            val plusFilter =
+                destination.filter.libraryDisplayInfoIdOverride
+                    ?.takeIf { it.endsWith("_filter") }
+                    ?.let {
+                        com.github.damontecres.wholphin.ui.components.PlusFilterTarget(
+                            libraryId = destination.itemId,
+                            itemType = destination.filter.filter.includeItemTypes?.firstOrNull() ?: BaseItemKind.MOVIE,
+                            collectionType = destination.collectionType ?: org.jellyfin.sdk.model.api.CollectionType.MOVIES,
+                            inResults = true,
+                        )
+                    }
+            androidx.compose.runtime.CompositionLocalProvider(com.github.damontecres.wholphin.ui.components.LocalPlusFilter provides plusFilter) {
             CollectionFolderGeneric(
                 preferences = preferences,
                 itemId = destination.itemId,
@@ -314,6 +327,7 @@ fun DestinationContent(
                 sortOptions = rememberSortOptions(destination.collectionType),
                 modifier = modifier,
             )
+            }
         }
 
         is Destination.MoreHomeRow -> {

@@ -102,7 +102,26 @@ data class PlusFilterTarget(
     val libraryId: UUID,
     val itemType: BaseItemKind,
     val collectionType: CollectionType,
+    /** The button is on the results of this filter: it reopens it with what was chosen */
+    val inResults: Boolean = false,
 )
+
+/**
+ * What was chosen in each library's filter, while the app is open (Jaime 21-12): from the results,
+ * the filter button opens the same filter with those options marked, to change or clear them.
+ */
+object PlusFilterMemory {
+    private val saved = java.util.concurrent.ConcurrentHashMap<String, FilterState>()
+
+    fun get(key: String): FilterState? = saved[key]
+
+    fun put(
+        key: String,
+        state: FilterState,
+    ) {
+        saved[key] = state.copy(options = null, live = null, total = null, error = false)
+    }
+}
 
 val LocalPlusFilter = androidx.compose.runtime.compositionLocalOf<PlusFilterTarget?> { null }
 
@@ -160,7 +179,11 @@ class FilterTabViewModel
         private val type get() = if (itemType == BaseItemKind.SERIES) "Series" else "Movie"
         private var countJob: Job? = null
 
+        private val memoryKey get() = "$libraryId-$type"
+
         init {
+            PlusFilterMemory.get(memoryKey)?.let { saved -> _state.value = saved }
+            viewModelScope.launch { _state.collect { PlusFilterMemory.put(memoryKey, it) } }
             viewModelScope.launchIO {
                 val options = get<FilterOptions>("filter/options", listOf("type" to type))
                 _state.update { it.copy(options = options, error = options == null) }
@@ -273,9 +296,12 @@ class FilterTabViewModel
         fun showResults(
             collectionType: CollectionType,
             onShown: () -> Unit,
+            inResults: Boolean = false,
         ) {
             if (!hasSelection) {
                 onShown()
+                // Cleared from the results: back to the whole library
+                if (inResults) navigationManager.goBack()
                 return
             }
             viewModelScope.launch {
@@ -285,6 +311,8 @@ class FilterTabViewModel
                 // Long lists go by ticket, a page at a time (see PlusIdLists)
                 val ids = com.github.damontecres.wholphin.util.PlusIdLists.idsForFilter(all)
                 onShown()
+                // Changed from the results: the new results take the place of the old ones
+                if (inResults) navigationManager.goBack()
                 navigationManager.navigateTo(
                     Destination.FilteredCollection(
                         itemId = libraryId,
@@ -317,6 +345,7 @@ fun FilterTab(
     modifier: Modifier = Modifier,
     onNativeFilters: (() -> Unit)? = null,
     onShown: () -> Unit = {},
+    inResults: Boolean = false,
     viewModel: FilterTabViewModel =
         hiltViewModel<FilterTabViewModel, FilterTabViewModel.Factory>(
             key = "filter_$libraryId",
@@ -339,7 +368,7 @@ fun FilterTab(
                 val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                 androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
                 Button(
-                    onClick = { viewModel.showResults(collectionType, onShown) },
+                    onClick = { viewModel.showResults(collectionType, onShown, inResults) },
                     modifier = Modifier.focusRequester(first),
                 ) {
                     Text(state.total?.let { "Ver $it ${if (it == 1) "título" else "títulos"}" } ?: "Ver resultados")
@@ -474,6 +503,7 @@ fun PlusFilterDialog(
                     collectionType = target.collectionType,
                     onNativeFilters = onNativeFilters,
                     onShown = onDismiss,
+                    inResults = target.inResults,
                 )
             }
         }
